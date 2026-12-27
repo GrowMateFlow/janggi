@@ -1,0 +1,42 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$r": {
+        ".read": "$r.matches(/^[a-z0-9]{14}$/)",
+        "meta": {
+          ".write": "!data.exists() && newData.exists() && $r.matches(/^[a-z0-9]{14}$/)",
+          ".validate": "newData.hasChildren(['side','tc','at'])",
+          "side": { ".validate": "newData.val() === 1 || newData.val() === -1" },
+          "tc": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3600" },
+          "at": { ".validate": "newData.val() === now" },
+          "$x": { ".validate": false }
+        },
+        "seat": {
+          "$s": {
+            ".write": "!data.exists() && newData.exists() && ($s === 'h' || $s === 'g') && root.child('rooms/' + $r + '/meta').exists()",
+            ".validate": "newData.hasChildren(['id','n'])",
+            "id": { ".validate": "newData.isString() && newData.val().length <= 24" },
+            "n": { ".validate": "newData.isString() && newData.val().length <= 10" },
+            "$x": { ".validate": false }
+          }
+        },
+        "log": {
+          "$n": {
+            ".write": "!data.exists() && newData.exists() && $n.matches(/^[0-9]{4}$/) && root.child('rooms/' + $r + '/seat/g').exists()",
+            ".validate": "newData.hasChildren(['a','by','at'])",
+            "a": { ".validate": "newData.isString() && newData.val().length <= 6" },
+            "by": { ".validate": "newData.val() === 'h' || newData.val() === 'g'" },
+            "at": { ".validate": "newData.val() === now" },
+            "v": { ".validate": "(newData.isNumber() && newData.val() >= 0 && newData.val() <= 8100) || (newData.isString() && newData.val().length <= 4)" },
+            "$x": { ".validate": false }
+          }
+        },
+        "on": {
+          "$s": { ".write": "($s === 'h' || $s === 'g') && root.child('rooms/' + $r + '/seat/' + $s).exists()", ".validate": "newData.val() === now" }
+        }
+      }
+    }
+  }
+}
