@@ -1054,10 +1054,13 @@ function branch(R,n){const go=()=>{tok++;G=null;S.cur={cho:R.cho,han:R.han,me:R.
 let rRO=null;
 function review(R,at){const Bs=[J.start(R.cho,R.han)];for(const e of R.log)Bs.push(J.apply(Bs[Bs.length-1],e.m));const mine=R.log.map((e,i)=>({e,i})).filter(x=>x.e.l!==undefined),bad=mine.filter(x=>x.e.l>=200).sort((a,b)=>b.e.l-a.e.l).slice(0,6).sort((a,b)=>a.i-b.i),avg=mine.length?mine.reduce((a,x)=>a+Math.min(1000,x.e.l),0)/mine.length:0;let i=at!==undefined?at:bad.length?bad[0].i:R.log.length;
   main.innerHTML=`<div class="split"><div class="band"><div class="vs"><span>${R.T}</span><span id="ply"></span></div><div class="bd" id="bd"></div></div><div class="side"><div class="nav" id="nav">${[[-999,'처음','맨 처음'],[-10,'−10','10수 뒤로'],[-5,'−5','5수 뒤로'],[-1,'◀','이전 수'],[1,'▶','다음 수'],[5,'+5','5수 앞으로'],[10,'+10','10수 앞으로'],[999,'끝','맨 끝']].map(x=>`<button data-d="${x[0]}" aria-label="${x[2]}">${x[1]}</button>`).join('')}</div>
-  <button class="go" id="ct">여기서 이어 두기</button><div class="row" id="rv"><button id="rb">더 나은 수</button><button id="rt0">놓아보기</button>${aiBtn('rq')}<button id="again">${R.back?'나가기':'새 대국'}</button></div><div id="qa"></div>
+  <button class="go" id="ct">여기서 이어 두기</button><div class="row" id="rv"><button id="rb">더 나은 수</button><button id="rt0">놓아보기</button>${aiBtn('rq')}<button id="again">${R.back?'나가기':'새 대국'}</button></div><button id="ri">상대는 왜 이렇게 뒀지?</button><div id="qa"></div>
   <div id="note" class="note"></div><div><p class="dim">형세 (위쪽이 내가 유리)</p><svg id="graph" role="img" aria-label="형세 그래프"></svg></div>
   <div><h3>승부처 ${bad.length}곳</h3><p class="dim">한 수 평균 ${pt(avg)}점 손해 · 오답에 저장됨</p>${bad.map(x=>`<button class="game" data-i="${x.i}"><span>${x.i+1}수째 · ${TG[x.e.t]||''}</span><b style="color:var(--red)">−${pt(x.e.l)}점</b></button>`).join('')}</div></div></div>`;
-  const b=Board($('#bd'),{view:R.me}),N=R.log.length,sd=k=>k%2?-1:1;bd=b;const fin=isMate(Bs[N],sd(N))||!!endBy({B:Bs[N],s:sd(N),log:R.log,cap:N>0&&R.log[N-1].m!==PASS&&Bs[N-1][to(R.log[N-1].m)]!==0});let rk=0;function show(){rk++;const e=R.log[i];$$('#nav button').forEach(x=>x.disabled=+x.dataset.d<0?i===0:i===N);$('#rb').disabled=!e;$('#ct').disabled=i===N&&fin;b.set(Bs[i],{last:i?R.log[i-1].m:null,arrows:e?[[e.m,e.l>=200?'r':'b'],...(e.l>=200?[[e.b,'b']]:[])]:[]});$('#ply').textContent=`${i} / ${N}수`;
+  const b=Board($('#bd'),{view:R.me}),N=R.log.length,sd=k=>k%2?-1:1;bd=b;const fin=isMate(Bs[N],sd(N))||!!endBy({B:Bs[N],s:sd(N),log:R.log,cap:N>0&&R.log[N-1].m!==PASS&&Bs[N-1][to(R.log[N-1].m)]!==0});let rk=0;
+  /* 이 장면에서 볼 상대 수: 상대 차례면 지금 둘 수, 내 차례면 방금 둔 수 */
+  const opAt=()=>i<N&&sd(i)!==R.me?i:i>0&&sd(i-1)!==R.me?i-1:-1;
+  function show(){rk++;const e=R.log[i];$$('#nav button').forEach(x=>x.disabled=+x.dataset.d<0?i===0:i===N);$('#rb').disabled=!e;$('#ri').disabled=opAt()<0;$('#ct').disabled=i===N&&fin;b.set(Bs[i],{last:i?R.log[i-1].m:null,arrows:e?[[e.m,e.l>=200?'r':'b'],...(e.l>=200?[[e.b,'b']]:[])]:[]});$('#ply').textContent=`${i} / ${N}수`;
     if(!e)note(R.res?'good':'bad',R.T,'◀ 로 한 수씩 되돌아가 보세요.');else if(e.l>=150)note('bad',`약 ${pt(e.l)}점 손해`,e.x.replace(' 두기 전에 "상대가 방금 왜 저기 뒀지?"를 먼저 물어보세요.',''),'<b>더 좋은 수</b> '+e.y),addWhyPt(Bs[i],R.me,e.m,e.pv,e.qv,e.l,(j=>()=>i===j)(i)),(j=>bait(Bs[j],R.me,e.b).then(w=>{if(w&&i===j&&$('#graph'))$('#note').insertAdjacentHTML('beforeend',`<p>${w.t}</p>`)}))(i);else note('',(i%2?-1:1)===R.me?'내 수':'상대 수',(i%2?-1:1)===R.me?describe(Bs[i],R.me,e.m):'');dot()}
   const g=$('#graph');function dot(){const w=g.clientWidth||300,h=110,n=Math.max(1,R.log.length),X=k=>6+k/n*(w-12),Y=v=>h/2-Math.max(-1500,Math.min(1500,v))/1500*(h/2-8),P=mine.map(x=>`${X(x.i).toFixed(1)},${Y(x.e.sc).toFixed(1)}`);
     g.setAttribute('viewBox',`0 0 ${w} ${h}`);g.innerHTML=`<path d="M0 ${h/2}H${w}" stroke="var(--line)" stroke-width="2"/><polyline points="${P.join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2.5"/>`+bad.map(x=>`<circle cx="${X(x.i)}" cy="${Y(x.e.sc)}" r="5" fill="var(--red)"/>`).join('')+`<path d="M${X(i)} 0V${h}" stroke="var(--cho)" stroke-width="2"/>`}
@@ -1069,6 +1072,8 @@ function review(R,at){const Bs=[J.start(R.cho,R.han)];for(const e of R.log)Bs.pu
     const d=z?a.score+z.score:0,w=me?'내':'상대';if(d<40){b.show({arrows:[[m,'b']]});return note('good',z?'실제로 둔 수도 충분히 좋습니다':'실제로 둔 수가 가장 좋습니다',describe(B,s,m))}
     b.show({arrows:[[m,'r'],[a.move,'b']]});const bt=await bait(B,s,a.move);if(!ok())return;note('',d>3000?'승부가 갈리는 차이입니다':`${w}가 약 ${pt(d)}점 더 나은 수`,describe(B,s,a.move),me&&bt?bt.t:'');addWhyPt(B,s,m,a.pv,z.pv,d,ok)};
   $('#rq').onclick=()=>coachBox($('#qa'),()=>{const j=i,n=Math.max(0,j-8);return{B:Bs[j],s:sd(j),me:R.me,gi:true,prev:j?{B:Bs[j-1],m:R.log[j-1].m,s:sd(j-1)}:null,did:j<N?R.log[j].m:null,log:R.log.slice(n,j).map((e,y)=>mvT(Bs[n+y],e.m,R.me)).join(' → '),what:`끝난 대국을 복기하는 중입니다. 결과: ${R.T}. 전체 ${N}수 중 ${j}수까지 둔 장면입니다. 학생이 "여기서", "내가 둔 수"라고 하면 이 장면에서 다음에 실제로 둔 수를 말합니다.`,same:()=>i===j&&!!$('#graph')}},['여기서 어떤 수가 더 나았어?','실제로 둔 수는 왜 안 좋아?','이 판에서 뭘 배워야 해?']);
+  $('#ri').onclick=async()=>{const j=opAt();if(j<0)return;const B=Bs[j],m=R.log[j].m,s=sd(j);if(i===j){i++;snd(B,m);show()}const k=++rk;if(m===PASS)return note('','상대는 한 수 쉬었습니다','움직이면 오히려 손해라고 봤거나, 점수가 앞서서 기물승을 노리는 것입니다.');
+    b.show({arrows:[[m,'r']],sel:-1});note('','상대의 생각을 읽고 있습니다');const Q=await intentOf(B,m,s,true);if(k!==rk||!$('#graph'))return;const {o,ar}=intentTxt(Q,B,m,s,j+1,R);b.show({arrows:ar});note('','상대는 왜 이렇게 뒀을까',...(isMate(Bs[j+1],-s)?[`<b>둔 수</b> ${uro(nm(B[from(m)]))} 장군을 불렀고, 내 궁이 피하거나 막을 방법이 없어 외통입니다.`,'◀ 로 돌아가 이 수를 막을 수 있던 장면을 찾아보세요.']:o))};
   $('#ct').onclick=()=>branch(R,i);$('#rt0').onclick=()=>tryBoard({B:Bs[i],s:i%2?-1:1,me:R.me,back:()=>review(R,i)});$('#again').onclick=()=>{if(R.back)return R.back();if(G&&G.over)G=null;keep();location.hash==='#play'?route():location.hash='play'};
   $$('.game').forEach(x=>x.onclick=()=>{i=+x.dataset.i;show();main.scrollTo(0,0)});show()}
 /* ---------- 친구와 온라인 대국 ---------- */
@@ -1332,15 +1337,19 @@ async function intentOf(B0,m,s,gi){const A=J.apply(B0,m),o={gi},p0=await think(B
 /* 상대가 v를 노리는 다음 수를 말로 */
 function threatTxt(A,t){const v=A[to(t.move)],q=nm(A[from(t.move)]);return t.score>MATE-200?`내가 그냥 두면 ${eul(q)} 움직여 ${Math.ceil((MATE-t.score)/2)}수 외통으로 몰 생각입니다.`:v?`내가 그냥 두면 ${uro(q)} 내 ${eul(nm(v))} 잡으려고 합니다.`:J.check(J.apply(J.apply(A,PASS),t.move),A[from(t.move)]>0?-1:1)?`다음에 ${uro(q)} 장군을 부르며 들어오려고 합니다.`:`다음에 ${eul(q)} 움직여 공격을 이어 가려고 합니다.`}
 function lastMv(){const g=G,n=g.log.length;if(!n)return null;let B=J.start(g.cho,g.han);for(let i=0;i<n-1;i++)B=J.apply(B,g.log[i].m);return{B,m:g.log[n-1].m,s:n%2?1:-1,n}}
+/* 읽은 결과를 글로. g: 대국이나 복기 기록, n: 몇 번째 수인지 */
+function intentTxt(R,B,m,s,n,g){const op=s>0?g.cho:g.han,my=s>0?g.han:g.cho;
+  const q=nm(B[from(m)]),o=[],ar=[[m,'r']];
+  let pl='';if(n<=18){const N0=nB(J.start(g.cho,g.han),s),it=plan(op,my,nB(B,s)).find(x=>x.m===nM(m,s)&&N0[from(x.m)]===nB(B,s)[from(x.m)]);if(it)pl=`${SETUPS[op].f} 포진을 짜는 중입니다. <b>${it.k}</b>: ${it.w}`}
+  o.push(`<b>둔 수</b> ${pl||(R.chk?'장군을 받은 상태라 피해야 했습니다. ':'')+'상대가 '+eul(q)+' 움직였습니다. '+describe(B,s,m)}`);
+  if(R.stop&&(!B[to(m)]||B[to(R.stop.move)]||R.stop.score>MATE-200)){const u=R.stop,v=B[to(u.move)];o.push(`<b>막은 것</b> ${u.score>MATE-200?'내가 노리던 외통을 막은 수입니다.':v?`그대로 두면 내 ${i_(nm(B[from(u.move)]))} ${eul(nm(v))} 잡을 수 있었습니다. 그걸 피한 수입니다.`:`내 ${i_(nm(B[from(u.move)]))} 좋은 자리로 가는 것을 견제한 수입니다.`}`)}
+  if(R.threat){o.push(`<b>다음 노림</b> ${threatTxt(R.A,R.threat)}`);ar.push([R.threat.move,'r'])}else if(!J.check(R.A,-s)&&!B[to(m)]&&!/노립니다/.test(o[0]))o.push('<b>다음 노림</b> 당장 잡으러 오는 수는 없습니다. 모양을 갖추는 수에 가깝습니다.');
+  o.push(`<b>평가</b> ${R.loss<60?'상대로서는 가장 좋은 축에 드는 수입니다.':R.loss<150?'나쁘지 않지만 조금 더 좋은 수가 있었습니다.':`사실 좋은 수가 아닙니다. 약 ${pt(Math.min(R.loss,3000))}점 손해입니다. ${describe(B,s,R.p0.move)} 그쪽이 더 나았습니다.${!g.who&&g.lv<4?' 이 단계의 상대는 가끔 일부러 느슨하게 둡니다.':''} 지금이 기회입니다.`}`);
+  return{o,ar}}
 async function showIntent(){const l=G&&lastMv();if(!l||G.s!==G.me||G.busy||l.s===G.me)return note('','아직 볼 수가 없습니다','상대가 한 수 둔 뒤에 눌러 주세요.');const k=tok,{B,m,s}=l;
   if(m===PASS)return note('','상대는 한 수 쉬었습니다','움직이면 오히려 손해라고 봤거나, 점수가 앞서서 기물승을 노리는 것입니다.');
   bd.show({arrows:[[m,'r']],rings:[],sel:-1});note('','상대의 생각을 읽고 있습니다');const R=await intentOf(B,m,s,true);if(k!==tok||!$('#ctl'))return;
-  const q=nm(B[from(m)]),o=[],ar=[[m,'r']];
-  let pl='';if(l.n<=18){const N0=nB(J.start(G.cho,G.han),s),it=plan(opS(),myS(),nB(B,s)).find(x=>x.m===nM(m,s)&&N0[from(x.m)]===nB(B,s)[from(x.m)]);if(it)pl=`${SETUPS[opS()].f} 포진을 짜는 중입니다. <b>${it.k}</b>: ${it.w}`}
-  o.push(`<b>둔 수</b> ${pl||(R.chk?'장군을 받은 상태라 피해야 했습니다. ':'')+'상대가 '+eul(q)+' 움직였습니다. '+describe(B,s,m)}`);
-  if(R.stop){const u=R.stop,v=B[to(u.move)];o.push(`<b>막은 것</b> ${u.score>MATE-200?'내가 노리던 외통을 막은 수입니다.':v?`그대로 두면 내 ${i_(nm(B[from(u.move)]))} ${eul(nm(v))} 잡을 수 있었습니다. 그걸 피한 수입니다.`:`내 ${i_(nm(B[from(u.move)]))} 좋은 자리로 가는 것을 견제한 수입니다.`}`)}
-  if(R.threat){o.push(`<b>다음 노림</b> ${threatTxt(R.A,R.threat)}`);ar.push([R.threat.move,'r'])}else if(!J.check(R.A,-s))o.push('<b>다음 노림</b> 당장 잡으러 오는 수는 없습니다. 모양을 갖추는 수에 가깝습니다.');
-  o.push(`<b>평가</b> ${R.loss<60?'상대로서는 가장 좋은 축에 드는 수입니다.':R.loss<150?'나쁘지 않지만 조금 더 좋은 수가 있었습니다.':`사실 좋은 수가 아닙니다. 약 ${pt(Math.min(R.loss,3000))}점 손해입니다. ${describe(B,s,R.p0.move)} 그쪽이 더 나았습니다.${G.lv<4?' 이 단계의 상대는 가끔 일부러 느슨하게 둡니다.':''} 지금이 기회입니다.`}`);
+  const {o,ar}=intentTxt(R,B,m,s,l.n,G);
   bd.show({arrows:ar});note('','상대는 왜 이렇게 뒀을까',...o);const e=$('#iw');e.textContent='나라면 이렇게 뒀을 텐데';e.dataset.alt=1;e.onclick=()=>altAsk(l,R)}
 /* 상대 처지에서 다른 수를 골라 실제 수와 견주기 */
 function altAsk(l,R){const k=++tok,ok=()=>k===tok&&$('#ctl'),s=l.s;G.busy=true;$('#ctl').hidden=true;$('#ask').hidden=true;$('#qa').innerHTML='';const home=()=>{tok++;G.busy=false;screenPlay()};
