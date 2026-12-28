@@ -896,7 +896,7 @@ function caps(B,L,s,C){C=C?{1:[...C[1]],'-1':[...C[-1]]}:{1:[],'-1':[]};for(cons
 const capsOf=(g,n)=>caps(J.start(g.cho,g.han),g.log.slice(0,n).map(e=>e.m),1);
 const mini=p=>{const a=Math.abs(p),ch=p>0,c=ch?'#13298f':'#c8170c';return `<svg viewBox="-46 -46 92 92" role="img" aria-label="${nm(p)}"><polygon points="${oct(43)}" fill="#ededf0" stroke="#8d8a86" stroke-width="3"/>${S.han?`<text text-anchor="middle" dominant-baseline="central" y="2" font-size="56" font-weight="900" fill="${c}">${nm(p)}</text>`:`<use href="#g${ch?'c':'h'}${a}" transform="scale(${(43*(a===2||a===7?.0146:.0136)).toFixed(3)})" fill="${c}" color="${c}"/>`}</svg>`};
 /* 판 위: 상대가 잡은 기물, 판 아래: 내가 잡은 기물 */
-function capShow(C,me){for(const [id,k,t] of [['#cap0',-me,'상대가 잡은 기물'],['#cap',me,'내가 잡은 기물']]){const e=$(id),L=C[k],q=L.join()+S.han;if(!e||e.dataset.k===q)continue;e.dataset.k=q;e.setAttribute('aria-label',t);e.innerHTML=`<p>${L.map(mini).join('')}</p><b>${L.length?pt(L.reduce((x,p)=>x+val(p),0))+'점':''}</b>`}}
+function capShow(C,me){for(const [id,k,t] of [['#cap0',-me,'상대가 잡은 기물'],['#cap',me,'내가 잡은 기물']]){const e=$(id),L=C[k],q=L.join()+S.han;if(!e||e.dataset.k===q)continue;e.dataset.k=q;e.setAttribute('aria-label',t);e.innerHTML=`<p>${L.map(mini).join('')}</p>`}}
 /* ---------- 코치의 말 ---------- */
 /* 추천 수가 잡히는 자리로 갈 때: 상대가 잡으면 어떻게 되는지 확인해서 설명 */
 async function bait(B,s,m){if(!m||m===PASS)return null;const A=J.apply(B,m),t=to(m);if(isMate(A,-s))return null;const C=J.legal(A,-s,false).filter(x=>to(x)===t);if(!C.length)return hole(A,s,m);
