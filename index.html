@@ -144,7 +144,6 @@ function make(m){ust[up]=h1;ust[up+1]=h2;ust[up+2]=ev;let cap=0;
 function unmake(m){up-=4;side=-side;h1=ust[up];h2=ust[up+1];ev=ust[up+2];
   if(m!==PASS){const f=m/90|0,t=m%90,p=b[t];const c=ust[up+3];b[f]=p;b[t]=c;if(c>0)q1+=VAL[c];else if(c<0)q2+=VAL[-c];if(p===1)k1=f;else if(p===-1)k2=f}}
 const inCheck=s=>att(s>0?k1:k2,-s);
-function facing(){if(k1%9!==k2%9)return false;for(let i=k2+9;i<k1;i+=9)if(b[i])return false;return true}
 function points(){let x=0,y=1.5;for(let i=0;i<90;i++){const p=b[i];if(p>0)x+=VAL[p]/100;else if(p<0)y+=VAL[-p]/100}return[x,y]}
 /* 탐색 */
 const TB=18,TS=1<<TB,tk1=new Int32Array(TS),tk2=new Int32Array(TS),tmv=new Int16Array(TS),tsc=new Int16Array(TS),tdf=new Int8Array(TS),tfl=new Int8Array(TS);
@@ -155,7 +154,6 @@ const now=()=>typeof performance!=='undefined'?performance.now():Date.now();
 const key=()=>h1+':'+h2;
 /* 방금 둔 쪽(-side)이 보는 기물 판정값, 해당 없으면 0 */
 function gi(ply){if(q1>1000&&q2+150>1000)return 0;return (q1>q2+150?-1:1)*side*(PWIN-ply)}
-function pwin(ply){const [x,y]=points();return (x>y?1:-1)*side*(PWIN-ply)}
 function sortTo(i,n,M,S){let bi=i;for(let j=i+1;j<n;j++)if(S[j]>S[bi])bi=j;if(bi!==i){let t=M[i];M[i]=M[bi];M[bi]=t;t=S[i];S[i]=S[bi];S[bi]=t}}
 function qs(al,be,ply){nodes++;if((nodes&1023)===0&&now()>stopAt)stop=true;pvn[ply]=0;
   let s=side*ev+8;if(s>=be||ply>60)return s;if(s>al)al=s;
@@ -167,16 +165,16 @@ function qs(al,be,ply){nodes++;if((nodes&1023)===0&&now()>stopAt)stop=true;pvn[p
     const w=GI?gi(ply):0,x=w?(pvn[ply+1]=0,w):-qs(-be,-al,ply+1);unmake(m);if(stop)return al;
     if(x>s)s=x;if(x>al){al=x;pv[ply][0]=m;for(let j=0;j<pvn[ply+1];j++)pv[ply][j+1]=pv[ply+1][j];pvn[ply]=pvn[ply+1]+1;if(x>=be)return x}}
   return s}
-function ab(d,al,be,ply,wasF,nul){
-  const chk=inCheck(side),fc=facing();if(fc&&wasF){pvn[ply]=0;return pwin(ply)}
+function ab(d,al,be,ply,nul){
+  const chk=inCheck(side);
   if(chk)d++;
   if(d<=0)return qs(al,be,ply);
   nodes++;if((nodes&1023)===0&&now()>stopAt)stop=true;if(stop||ply>60){pvn[ply]=0;return side*ev}
   pvn[ply]=0;
   for(let i=path.length-4;i>=0;i-=4)if(path[i]===h1&&path[i+1]===h2)return 0;
   const ix=(h1^(h2>>>7))&(TS-1);let tm=-1;
-  if(tk1[ix]===h1&&tk2[ix]===h2){tm=tmv[ix];if(tdf[ix]>=d&&ply>0&&be-al<=1&&!fc){let v=tsc[ix];if(v>MATE-100)v-=ply;else if(v<-MATE+100)v+=ply;const f=tfl[ix];if(f===0||(f===1&&v>=be)||(f===2&&v<=al))return v}}
-  if(nul&&!chk&&!fc&&d>=3&&be<PWIN-100&&side*ev>=be){make(PASS);const v=-ab(d-3,-be,-be+1,ply+1,fc,false);unmake(PASS);if(stop)return al;if(v>=be&&v<PWIN-100)return v}
+  if(tk1[ix]===h1&&tk2[ix]===h2){tm=tmv[ix];if(tdf[ix]>=d&&ply>0&&be-al<=1){let v=tsc[ix];if(v>MATE-100)v-=ply;else if(v<-MATE+100)v+=ply;const f=tfl[ix];if(f===0||(f===1&&v>=be)||(f===2&&v<=al))return v}}
+  if(nul&&!chk&&d>=3&&be<PWIN-100&&side*ev>=be){make(PASS);const v=-ab(d-3,-be,-be+1,ply+1,false);unmake(PASS);if(stop)return al;if(v>=be&&v<PWIN-100)return v}
   const M=mv[ply],S=sc[ply],n=gen(M,false);
   for(let i=0;i<n;i++){const m=M[i],c=Math.abs(b[m%90]);S[i]=m===tm?1e9:c?1e7+VAL[c]*10-VAL[Math.abs(b[m/90|0])]:m===kil[ply*2]?9e6:m===kil[ply*2+1]?8e6:hist[m]}
   let best=-32000,bm=0,leg=0;const a0=al;path.push(h1,h2);
@@ -185,10 +183,10 @@ function ab(d,al,be,ply,wasF,nul){
     const cap=m!==PASS&&b[m%90];make(m);if(m!==PASS&&inCheck(-side)){unmake(m);continue}leg++;
     let x;const w=GI&&cap?gi(ply):0;
     if(w){x=w;pvn[ply+1]=0}
-    else if(leg===1)x=-ab(d-1,-be,-al,ply+1,fc,true);
+    else if(leg===1)x=-ab(d-1,-be,-al,ply+1,true);
     else{let r=(d>=3&&leg>5&&!cap&&!chk&&S[i]<8e6)?(leg>14?2:1):0;
-      x=-ab(d-1-r,-al-1,-al,ply+1,fc,true);if(r&&x>al&&!stop)x=-ab(d-1,-al-1,-al,ply+1,fc,true);
-      if(x>al&&x<be&&!stop)x=-ab(d-1,-be,-al,ply+1,fc,true)}
+      x=-ab(d-1-r,-al-1,-al,ply+1,true);if(r&&x>al&&!stop)x=-ab(d-1,-al-1,-al,ply+1,true);
+      if(x>al&&x<be&&!stop)x=-ab(d-1,-be,-al,ply+1,true)}
     unmake(m);if(stop){path.length-=2;return best>-32000?best:al}
     if(x>best){best=x;bm=m;if(x>al){al=x;pv[ply][0]=m;for(let j=0;j<pvn[ply+1];j++)pv[ply][j+1]=pv[ply+1][j];pvn[ply]=pvn[ply+1]+1;
       if(x>=be){if(!cap&&m!==PASS){if(kil[ply*2]!==m){kil[ply*2+1]=kil[ply*2];kil[ply*2]=m}hist[m]+=d*d;if(hist[m]>1e6)for(let q=0;q<8200;q++)hist[q]>>=2}break}}}}
@@ -200,7 +198,7 @@ function ab(d,al,be,ply,wasF,nul){
 function legal(pass){const o=new Int32Array(200),n=gen(o,false),r=[];for(let i=0;i<n;i++){make(o[i]);if(!inCheck(-side))r.push(o[i]);unmake(o[i])}if(pass&&!inCheck(side))r.push(PASS);return r}
 /* 뿌리 탐색. opt: depth,time,skip(제외할 수),only,keys(지난 국면들),was(직전 빅장 여부) */
 function think(board,s,opt){opt=opt||{};if(GI!==!!opt.gi){GI=!!opt.gi;tk1.fill(0);tk2.fill(0)}set(board,s);nodes=0;stop=false;path=[];kil.fill(0);hist.fill(0);
-  const t0=now(),fc=facing();stopAt=t0+(opt.time||1e9);
+  const t0=now();stopAt=t0+(opt.time||1e9);
   const cnt=new Map();(opt.keys||[]).forEach(k=>cnt.set(k,(cnt.get(k)||0)+1));
   let L=legal(false).filter(m=>!(opt.skip||[]).includes(m));if(opt.only)L=L.filter(m=>opt.only.includes(m));
   if(cnt.size){const F=L.filter(m=>{make(m);const c=cnt.get(key())||0;unmake(m);return c<2});if(F.length)L=F} /* 피할 길이 반복뿐이면 허용 */
@@ -211,8 +209,8 @@ function think(board,s,opt){opt=opt||{};if(GI!==!!opt.gi){GI=!!opt.gi;tk1.fill(0
     for(let i=0;i<ord.length;i++){const m=ord[i].m;make(m);let x;const w=GI&&ust[up-1]?gi(0):0;
       const rep=(cnt.get(key())||0)>=1;
       if(w){x=w;pvn[1]=0}
-      else if(opt.all||i===0)x=-ab(d-1,-32000,opt.all?32000:-al,1,fc,true);
-      else{x=-ab(d-1,-al-1,-al,1,fc,true);if(x>al&&!stop)x=-ab(d-1,-32000,-al,1,fc,true)}
+      else if(opt.all||i===0)x=-ab(d-1,-32000,opt.all?32000:-al,1,true);
+      else{x=-ab(d-1,-al-1,-al,1,true);if(x>al&&!stop)x=-ab(d-1,-32000,-al,1,true)}
       if(rep)x=x>0?x>>1:x-30;
       unmake(m);if(stop)break;ord[i].s=x;
       if(!cur||x>cur.score){cur={move:m,score:x,depth:d,pv:[m,...Array.from(pv[1].subarray(0,pvn[1]))]};if(!opt.all)al=x}else if(!opt.all)ord[i].s=-31000-i}
@@ -224,9 +222,9 @@ function think(board,s,opt){opt=opt||{};if(GI!==!!opt.gi){GI=!!opt.gi;tk1.fill(0
     if(ord.length===1&&d>=4&&!opt.depth)break}
   res.nodes=nodes;res.ms=now()-t0;if(opt.all)res.all=ord.map(o=>[o.m,o.s]);return res}
 /* 장군만으로 이어지는 외통 찾기 */
-function attk(n){for(const m of legal(false)){make(m);const ok=inCheck(side)&&!facing()&&dfn(n);unmake(m);if(ok)return m}return 0}
+function attk(n){for(const m of legal(false)){make(m);const ok=inCheck(side)&&dfn(n);unmake(m);if(ok)return m}return 0}
 function dfn(n){const L=legal(false);if(!L.length)return true;if(n<=1)return false;for(const m of L){make(m);const ok=attk(n-1);unmake(m);if(!ok)return false}return true}
-function mates(board,s,n){set(board,s);const r=[];for(const m of legal(false)){make(m);if(inCheck(side)&&!facing()&&dfn(n))r.push(m);unmake(m)}return r}
+function mates(board,s,n){set(board,s);const r=[];for(const m of legal(false)){make(m);if(inCheck(side)&&dfn(n))r.push(m);unmake(m)}return r}
 function hold(board,s,n){ /* 외통을 당하는 쪽의 가장 오래 버티는 수 */
   set(board,s);const L=legal(false);let best=0,bn=0;for(const m of L){make(m);let k=1;while(k<n&&!attk(k))k++;const c=ust[up-1]?0.5:0;unmake(m);if(k+c>bn){bn=k+c;best=m}}return best}
 /* 수업용 수순: m0부터 서로 최선으로 끝까지 두어 본다. 이득이 굳어지면(상대가 되잡을 것이 없으면) 멈춘다 */
@@ -253,7 +251,7 @@ function start(cho,han){ /* 차림: 'HEEH' 처럼 각자 자기 왼쪽부터 */
   return B}
 const api={mateTree,playout,lesson,K,A,R,C,H,E,P,PASS,MATE,PWIN,VAL,think,mates,hold,start,
   legal:(B,s,p)=>{set(B,s);return legal(p)},check:(B,s)=>{set(B,s);return inCheck(s)},
-  facing:B=>{set(B,1);return facing()},points:B=>{set(B,1);return points()},key:(B,s)=>{set(B,s);return key()},
+  points:B=>{set(B,1);return points()},key:(B,s)=>{set(B,s);return key()},
   attacked:(B,t,by)=>{set(B,1);return att(t,by)},
   /* t칸을 노리는(지키는) by편 기물 자리들 */
   attackers:(B,t,by)=>{const X=Int8Array.from(B);if(X[t]*by>0||!X[t])X[t]=-by*P;set(X,by);const o=new Int32Array(200),n=gen(o,true),r=[];for(let i=0;i<n;i++)if(o[i]%90===t)r.push(o[i]/90|0);return r},
@@ -359,7 +357,7 @@ const PUZ=[
 ["....ka......a..........ch....E........cR......rP.r.........Pe.RCC....H.....K........AA.E..","w",[4276],440,[4276],[]],
 ["....k....r...........a..h.....E..E...ph...pp.....r....P.RPH.P.....A..........R.......K..C.","w",[2709],440,[2709],[]],
 ["...aka.er.........r..hc..c.p.pe..php...p...........PP.P.PPE.....C..CH.......K...RRH.A.A.E.","w",[5253],440,[5253],[]],
-["..ca.a.......k.C......ehR.R.......p...pph.....r.P...P..p...H........................AAK.E.","w",[5350],440,[5350,3550,2183],[[5350,2110,2182],[5350,4188,2183]]],
+["..ca.a.......k.C......ehR.R.......p...pph.....r.P...P..p...H........................AAK.E.","w",[5350],440,[5350,3550,2183],[[5350,2110,2182],[5350,1182,2183]]],
 ["re.akar..............Rc..ch....p..p.p.p...p......P....P.P...PP......H.C.....K.....HEA.A.ER","w",[8036],440,[8036],[]],
 ["....a..C....k.aR....R.....rp.crhp.....ph..................EP.PP....CH......A.....e...KA.E.","w",[1826],440,[1826],[]],
 ["...ak.e..r.c...r...cC.a.h...p.ep...p.R....R......P...PP....P..E..H.C.H.............EAKA...","w",[3358],440,[3358],[]],
@@ -410,7 +408,6 @@ const PUZ=[
 ["..ha.....r..hka....c.......pe...pp......................P.P...PC...E....R.....H.....K.AE..","w",[5679],440,[5679,189,6507],[[5679,1111,6507,189,2439],[5679,1109,6507,189,2439]]],
 [".R.ak........a........chc.r....p.......E..pp.............CPH......K.......r.H.......AA.ER.","w",[3534],440,[3534,2004,118],[[3534,2364,118],[3534,2411,7990,6460,5380,2004,5191]]],
 ["..ea.c...h.r.ak......ch.r....P.p...E.p...P.H....PP...............HCA....R..K..........AERe","w",[3894],440,[3894,1914,7936],[[3894,1995,2191],[3894,1182,7936]]],
-["....k.......a.R.......r..........hp.......E......P....p....CH.....eC..c.............K.A...","w",[1272],440,[1272],[]],
 ["r..aka.........e.r.cc.h.h...C....E.p.....H............P.P...P.P.R.....C.....KA......A...HR","w",[3712],440,[3712],[]],
 ["r...k......Haa.e.r.cc...h...C....E.p..................P.P...P.P.R.....C.....KA......A...HR","w",[990],440,[990],[]],
 ["...ak.e..r.c...r...cC.a.h....pep...p.p....R......P...PP....P..E..H.C.H............REAKA...","w",[7417],440,[7417],[]],
@@ -469,24 +466,18 @@ const PUZ=[
 ["R..a.k......har.....R.ce.........p................P...P...CP..P....C........KA...........r","w",[1822],700,[1822],[]],
 ["...rka.......a.r.h..R.c..c.p....e....E..hpp......P....PEP...PP...H.CH.......K......RACA...","w",[4450],700,[4450,3730,1829,2941,5461],[[4450,3740,3641],[4450,1383,1822,1192,6061,2003,2823]]],
 ["..ha.ae.r.........rc...khc.p..eCp..p..p...............P.P.P.P.P..H....C....RK...R..EA.AEH.","w",[6780],700,[6780,2911,2703,463,272],[[6780,2083,2817],[6780,2084,2817]]],
-["...k.ac......a........P...............E..R...r.....................C........A.......AK....","w",[6043],700,[6043,464,3729,274,1201,365,3531,1273,1903],[[6043,4097,3729,274,1201,463,1993],[6043,4098,3695,544,1237,4404,6924]]],
 ["r.eaca.er....k....hc.......p..p..p.p............P.....P.P.E...P......HC......K...RHEA.A..R","w",[5253],700,[5253],[]],
 ["...aka........r.....h.c...c.P..h.E..R..p.p.......PP.P.....e......H.CCH......A.......AK....","w",[4541],700,[4541,2029,5908],[[4541,2840,4460],[4541,5257,6134,464,2549,2029,2630]]],
 ["....k................ac.......R.............p...e..P.........P..r..CH......AA.....c...K...","w",[2721],700,[2721],[]],
 ["r.e..a.....Ra.........ekc.....p............H..c........PP.P...P.....................AKAE.C","w",[4996],700,[4996],[]],
 ["...aka....c..r.......hR......p...p.p..p.h....C.......PP.Pe.P......H.H......AC........KA...","w",[2001],700,[2001],[]],
-["rehak.C.......r..h...a.....Cp....p............c........PPPEE.PP....cH.......K....RH.A.A..R","w",[6907],700,[6907],[]],
 [".....R........a.......k....E..H.h..C..e...p......r.........P.P..............AK............","w",[464],700,[464],[]],
 ["R..ak........a.............ep....pp......P...............p.Re.....Cc........K...H...A.....","w",[5367],700,[5367],[]],
-["..Rak.........a.................c....p..........P..........................KeA......A.....","w",[6826],700,[6826],[]],
 ["...cka.......a.......R...............h..p...Rr.H..P......P....................r....EKCAE..","w",[4000],700,[4000],[]],
-["...k.ac......a........P...............E..R...r.....................C........A.......AK....","w",[6043],700,[6043,464,3729,274,1201,365,3531,1273,1903],[[6043,4097,3729,274,1201,463,1993],[6043,4098,3695,544,1237,4404,6924]]],
 ["....ka.R....ar.........hc....H.e....p...........P.P........C..PH..EC.........A......AK....","w",[5333],700,[5333],[]],
-["...ak........a....................................Re....P.r.........K...H..A..c......CA...","w",[4551],700,[4551],[]],
 ["....ka......ar.............R.Hh........Pc........H.....P.....e..C..Cp........A.....EK.....","w",[4478],700,[4478],[]],
 ["....k.......a..........Rcr........p.....h.E.....Pp....p.H..CP.....eC..c.............K.A...","w",[6070],700,[6070],[]],
 ["re.akar............c.h...ch....p..p.p.p...p......P....P.P...PP....R.H.C.....K.....HEA.A.ER","w",[5961],700,[5961],[]],
-["....k........aa.....Ph.h......R..E......................P...p.......................AKA...","w",[2721],700,[2721],[]],
 ["re.a.a.er............k.h...H..ppp..p...........h...c..P...P...PC..H...C.....K....REcA.AE.R","w",[6023],700,[6023],[]],
 ["....kaR...............e.....p......p....H.............P..rE...P.....C..H....A..r.....AK...","w",[5299],700,[5299],[]],
 ["re.a.a.er.H.k..........h......ppp..p...........h...c..P...P...PC..H...C.....K....REcA.AE.R","w",[6023],740,[6023,54,5679,4869,7299],[[6023,4266,7437],[6023,36,5706,4266,7353]]],
@@ -502,7 +493,7 @@ const PUZ=[
 ["..ea..r..r.c.ka.......ch...pph.Ce..........R...RP.H...E...P...P...E.C........A....H.AK....","d",[4275],760,[4275,627,7016,7890],[[4275,600,6152,5458],[4275,1064,2866,2557]],[1037]],
 ["r..a.a...h..k......cc.r....p..eC...p...............P..P.R.....P...H.........KA......A...ER","d",[5098],760,[5098,1825,5641,3184],[[5098,1824,5641,3184],[5098,1826,8081,830]],[2011]],
 ["....aa........k........h..........p.....p.......P..P.....C....r...RKH......A..r.....A.....","d",[6016],760,[6016,7089,5151,2082],[[6016,5640,6918,5478],[6016,7100,6920,5660]],[5638]],
-["..e.a........ak.....h.r....p.p....C...........P....P.P...rE..P......CR...........R...KA...","d",[4640],760,[4640,1193,6225,1265],[[4640,2003,5249,1192]],[5188,7734,2001]],
+["..e.a........ak.....h.r....p.p....C...........P....P.P...rE..P......CR...........R...KA...","d",[4640],760,[4640,1193,6225,1265],[[4640,2003,6225,1265]],[5188,7734,2001]],
 ["...akae.r.........rc..c.h..ph.e..p.....pp...p..R...P...PP.P...P..HCC.H......K...R..EA.AE..","d",[4280],760,[4280,575,4632,3012,5970,3641],[[4280,2745,4523,283,2094,1765],[4280,2751,4551,1629,4623,825]],[2567]],
 ["..ha.aehr....k.....c.....c.pp.ep.p.p.............P.P..P.r.....PRC...H.C.....K.....EHA.A.ER","d",[7536],760,[7536,654,4458,2271],[[7536,201,6367,1732],[7536,737,6367,654]],[5123]],
 [".e.a.a.e.....k....rcch.h....ppp....p.........P........R.PHP.r.P.C...........K.....EHAA.CER","d",[7979],760,[7979,5478,6926,7093],[[7979,662,7536,1822],[7979,1822,6926,1984]],[5487]],
@@ -531,8 +522,8 @@ const PUZ=[
 ["...aka...C.......r....r.h...pp.....e.......R.........PP.PE.P.....H.Eh.C..c.c.R.......KA...","d",[3906],760,[3906,2547,3267,6780,2459,2766],[[3906,2557,3277,6589],[3906,3210,5370,1544,5158,2638]],[2203]],
 ["...kca....h..a..R..........p.p...............P....................ECr.C.............AK....","d",[7636],760,[7636,6170,6307,921],[[7636,6179,6307,5368],[7636,6189,6368,921]],[6187,7636,6106]],
 ["...a...R.....ka.....h.......p.pe...p................p.P..........HK.............r...A.H..C","d",[8095],760,[8095,2850,7738,7277],[[8095,1182,655,1839],[8095,2846,7636,5071]],[7289]],
-["..e.a........ak.....h.r....p.p....C...........P....P.P...rE..P......CR...........R...KA...","d",[4640],760,[4640,2003,5249,1192],[[4640,1193,6225,1265]],[5188,7734,2001]],
-["...akae.r.........rc..c.h..ph.e..p.....pp...p..R...P...PP.P...P..HCC.H......K...R..EA.AE..","d",[4280],760,[4280,575,4632,3012,5970,3641],[[4280,2745,4523,283,2094,3002],[4280,2751,4551,1629,4623,825]],[2567]],
+["..e.a........ak.....h.r....p.p....C...........P....P.P...rE..P......CR...........R...KA...","d",[4640],760,[4640,2003,6225,1265],[[4640,1193,6225,1265]],[5188,7734,2001]],
+["...akae.r.........rc..c.h..ph.e..p.....pp...p..R...P...PP.P...P..HCC.H......K...R..EA.AE..","d",[4280],760,[4280,575,4632,3012,5970,3641],[[4280,2745,4523,283,2094,1765],[4280,2751,4551,1629,4623,825]],[2567]],
 ["r..k.a.......a...r.....h..cp....e....hEH..p.p...P.....P......P.....C..C....R....R...AKA...","d",[6307],764,[6307,464,4369,2082,630,2420],[[6307,2076,4367,2937,6807,1182],[6307,2074,4369,1191,3542,1902]],[2420]],
 ["r.ea.ah......k.....ch.c..C.p.p.peP................P...P.r....p....HC........K....RE.A.AER.","d",[2329],772,[2329,5560,7182,2941],[[2329,2937,4915,5078,7437,3460],[2329,563,4541,5099]],[565]],
 [".h.a.ae.r....k....c.....h..epp.p.pp....r......P..P.....P....P.P...H.HCCR....K....RE..AA.E.","d",[5004],774,[5004,1646,5641,575],[[5004,102,6277,1184],[5004,110,7437,1641]],[1701]],
@@ -558,7 +549,6 @@ const PUZ=[
 ["r....aer....a.k.....ch..R...........p..pp..p......P.P.P.P..P.......CH.C.....K.....R..AA...","w",[2175],800,[2175,1283,7408,3641,4541],[]],
 ["r.ea.ae......k...........ch.p..p.pp.....rP.....P......h..........H.CH.C......R...RE.AKAc..","w",[7816],800,[7816,4925,7290],[[7816,27,7344,2484,5904],[7816,3667,6367]]],
 ["....kaR.....r........H........H...........................PP................A.........K...","w",[2723],800,[2723,373,2082,1191,1085,1903,474,1182,555,1083,1363],[[2723,363,545]]],
-["...a.a......k...e.r..r.....p....R.C..p.............p....P.PE.......CA......K........A...R.","w",[3090],800,[3090,1903,2703],[[3090,1913,2903,1643,7936],[3090,1915,7945,1645,2885]]],
 ["....k...C....aa......hc...e.p..p.........phR..PP...E......pp..H.........r...........AKA...","w",[3877],800,[3877,1175,709,373,7182],[[3877,1265,709,464,7182],[3877,2345,646]]],
 ["....k......Ha........h..c.....E..........R..........r....PC.........E.......KA........A...","w",[5305],800,[5305,4729,7699,2180,4495,1822,3713,1918,2075],[[5305,363,3695]]],
 ["..eaka............c.....R.....pp.E.pp.............P....P....P...R..EH......HA......r.K....","w",[6924],800,[6924,464,2182,283,1998],[[6924,373,2178],[6924,283,2180,1184,1883]]],
@@ -583,7 +573,7 @@ const PUZ=[
 ["....a........k.................C.........R....p...........r.............c...HA......AK....","d",[3722],819,[3722,6557,2794,1174,2957,5269],[[3722,4195,6998,5276],[3722,1173,6998,5276]],[5251]],
 ["re.a.aeh.....k..r.....c..c.p.C.p...p....h.............P..E..PPRR...E..C....HK......HA.A...","d",[5172],824,[5172,1174,2645,1454],[[5172,1184,2645,1455],[5172,1182,2645,2820]],[3629,5615,1174]],
 ["...aka..r.........rc..c.h..ph.e..p.e...pp...p.....RP...PP.P...P..HCC.H......K...R..EA.AE..","d",[4632],827,[4632,3012,5970,3641],[[4632,737,5970,3012],[4632,746,5970,3012]],[3200,4640,2745]],
-["...aka..r.........rc..c.h..ph.e..p.e...pp...p.....RP...PP.P...P..HCC.H......K...R..EA.AE..","d",[4632],827,[4632,3012,5970,3641],[[4632,3548,6915,2191,6070,3012],[4632,737,5970,3012]],[3200,4640,2745]],
+["...aka..r.........rc..c.h..ph.e..p.e...pp...p.....RP...PP.P...P..HCC.H......K...R..EA.AE..","d",[4632],827,[4632,3012,5970,3641],[[4632,737,5970,3012],[4632,746,5970,3012]],[3200,4640,2745]],
 ["...a.a..r..R..h.......k....e.R.e...pr....PE........P..PP.cH.......HC.......CK.......A.A...","m2",[2641,5259],830],
 [".....k..r...R..e......ach...C..HR.....................P.P...P.P....C.H......KA......A.....","m2",[2903,1083],830],
 ["...a.a...h....k..r...cc.h..e...pp.pe..........PpH..P.....PP...P.C..C.H....R.KA..Rr.EA..E..","d",[4349],835,[4349,2006,4187,830],[[4349,2820,2620,1929],[4349,2005,6707,7353]],[4278]],
@@ -591,7 +581,7 @@ const PUZ=[
 ["...a.k......h.a....c....r..pr.Ce..p.............p..P...PP....P....H...c...C..RE....RAKA...","w",[2732],840,[2732,454,2908,2458,6980],[[2732,1103,2908,2458,6980],[2732,2183,2908,2147,7817,2458,5999]]],
 ["....karc...Ha......R.............pp......P.......r.....P..............C....A........K.A...","w",[1711],840,[1711,373,1020,1184,2749],[]],
 ["...ak........a.................R...............c..re...P...h........K...H..A.........CA...","w",[2822],840,[2822,4549,4996,4670,4187],[[2822,1182,2930],[2822,1184,2930]]],
-[".hC..a......ak...........cr..pp.......E..RP.p.c.......P.......P....C...............HA.KH..","w",[3713],840,[3713,1174,4905,2648,4096],[]],
+[".hC..a......ak...........cr..pp.......E..RP.p.c.......P.......P....C...............HA.KH..","w",[3713],840,[3713,1174,4905,4003,7898,2402,2095],[]],
 ["...a.k......h.a....c....r..pr.Ce..p.............p..P...PP....P....H...c...C..RE....RAKA...","w",[2732],840,[2732,454,2908,2458,6980],[[2732,1103,2908,2458,6980],[2732,2183,2908,2458,5999]]],
 ["....karc...Ha......R.............pp......P.......r.....P..............C....A........K.A...","w",[1711],840,[1711,373,1020,1184,2749],[]],
 ["..eakae..r............c.h..p...p.pp..........P...PP........c.HP..HrC..CR......R.....AKA...","d",[5898],842,[5898,2173,7816,5997],[[5898,5324,7816,2006,6334,5997],[5898,825,5633,2820]],[6007]],
@@ -690,7 +680,6 @@ const PUZ=[
 ["...aka...................cR.r...h.p..p..hE.r...pR...H..P........C..E..C.............AKA...","w",[4369],1100,[4369,3911,4721],[[4369,2551,6343,3103,4739],[4369,283,4450]]],
 ["...k.aer.r..a.....c.....H.........p..p.p.....P............CPP.P...CE....R...K...R...A.c...","w",[6554],1100,[6554,810,2167],[[6554,3368,6698],[6554,1101,6662,282,2167]]],
 ["............ak...........rh..p..R..e.p..........PP..CpP.....PP......A......K..........AC..","w",[7915],1100,[7915,2272,7672],[[7915,1191,2885,1093,463],[7915,1173,2885]]],
-["....k....r..a.a...h.c.E.C.rp.p...P..............H......P.P...PP.c..............C.R..AKAEHR","w",[2031],1100,[2031,1093,4616],[[2031,1273,4616],[2031,363,4616]]],
 [".....ae.r...a...R..c.hckh..r..e....pH..p.........P........PPp.P.CC......R....A.....EAK.E..","w",[3287],1100,[3287,2745,6525],[[3287,727,1452],[3287,2038,6507]]],
 ["..ea..........k..r...ccah..h.P.....e...ppp............Er..P.p.P...CH....R..KAR..H...C.AE..","w",[2640],1100,[2640,1265,2721],[[2640,2476,2721],[2640,5006,6009,3200,6234]]],
 ["...aka................c.r..P..R.E..p..............hc..........P........r....A...R....KA...","w",[7734],1100,[7734,463,7271],[[7734,2183,7271],[7734,283,7271]]],
@@ -713,13 +702,10 @@ const PUZ=[
 ["P...........k........a..cE.................pp...r.......P.H.P.P.............A...R...AK..C.","w",[5261],1100,[5261,4365,3714],[[5261,4369,3714],[5261,4366,3714]]],
 ["...a.a.e...h.k........ch....p..e...r....p.p.p...p.....EP.rEPPP...HC..H.R.R.K........ACA...","w",[6286],1100,[6286,5196,6456],[[6286,3649,6897,4377,6003,4468,5926],[6286,662,6897,4377,6004,5188,5908]]],
 ["...a.....r..ka.R....ch.h...p.H..p....p...E.......pP..rP.P.......C..C.H.....R.K......A.A...","w",[2650],1100,[2650,4458,6798,2100,4350,4796,3716,2911,2381,1822,3629],[[2650,2100,6780,4796,3716,2911,2381],[2650,4820,6260,4458,6798,2100,4350]]],
-["..H.k.......a.a.........................H..C.......P......h.................K.............","w",[3647],1100,[3647,1273,4288],[[3647,1083,4288],[3647,1093,4288]]],
 ["............ak..C........rh..p..R..e.p......p...PP....P.....PP......A......K..........AC..","w",[7915],1100,[7915,2272,7672],[[7915,1191,2885,1093,463],[7915,1173,2885]]],
 ["..eaka.....c...............h...p.pp.p...r............RP.PP.E......HC......C.A........KA...","w",[4817],1100,[4817,3103,4241],[[4817,1046,4286],[4817,3285,4905,1046,4286]]],
 ["...aka.....................p...e......h.r............RP..PC...p...HCA.......K.H...........","w",[7079],1100,[7079,3658,5188],[[7079,3649,5352,4468,5188],[7079,3477,5350,5170,5987]]],
 ["...aca.e.....k....rc.heh....ppp....p.........P.P......R....Er.P.C.H.........H.....E.AAKC.R","w",[6909],1100,[6909,5469,5829],[[6909,5442,7872,2112,8098],[6909,5451,5641,2110,8045,4659,5829]]],
-["...aka......c..............H.P....E.p.................P..EP.............R...KHr......AA...","w",[5279],1100,[5279,463,5208],[[5279,283,6553,3277,6607,7097,7817],[5279,464,2440,1273,5208]]],
-["...aka............................R............c..re...P...h........K...H..A.........CA...","w",[3091],1100,[3091,4612,2812],[[3091,283,2822,4549,2939],[3091,463,2822,4549,4996,4450,2939]]],
 ["...ak.........a....h............R....p.........P...HP....r...P.....C................AKA...","w",[4630],1100,[4630,365,3657],[[4630,283,3657],[4630,1273,3657]]],
 ["...ak.e....c.a.r..rcC...h....Rep...p......R......P...PP....P..E..H.C.H.............EAKA...","w",[6093],1100,[6093,1192,5688],[[6093,1674,7524],[6093,2201,3795,1005,5621,1674,7524]]],
 ["..e.ka...r...h.......R...........pp.p...R.............PP..P.......KE.......A.A.c.......rH.","w",[3639],1100,[3639,1200,3540],[[3639,1190,1910],[3639,7916,7016]]],
@@ -741,7 +727,7 @@ const PUZ=[
 [".C...a...r...k......Rcc....e...pp..pp..p.........P.....PP.E...P..............K....H.r.AE.R","w",[7816],1140,[7816,820,6924,901,1818],[[7816,2478,6998,7642,172,2029,5641],[7816,810,1811,1193,6924,1,5641]]],
 ["...ak........a.....h............R....p.........P....P....rH..P.....C................AKA...","w",[5271],1140,[5271,1184,4630,365,3657],[[5271,5188,4648],[5271,1182,4630,1093,3657]]],
 ["..R.a..C....k.aR..........rp.crhp.....ph..................EP.PP....CH......A.....e...KA.E.","w",[191],1140,[191,1101,1010,1902,1826],[]],
-["...ak........a........H.....p..h....P......p..c.E..........PP.....RCK......H....r.E.AA....","w",[4353],1140,[4353,365,5368,2840,5943],[[4353,2814,1991,1182,5961,7271,6101],[4353,1184,5943]]],
+["...ak........a........H.....p..h....P......p..c.E..........PP.....RCK......H....r.E.AA....","w",[4353],1140,[4353,365,5943],[[4353,2814,2021,1184,3714],[4353,1184,5943]]],
 [".hRak.....re.a.........h...........p.p..p.......R..P...P..P...P.rc...HC............EAKAE..","w",[4367],1140,[4367,5870,181,901,6364],[[4367,5888,181,901,6364],[4367,5879,181,901,6364]]],
 ["...aka....................cp...e.R....h..........r....P..PC...p...HCA.......K.H...........","w",[3005],1140,[3005,283,3176,3477,2402],[[3005,5641,3176],[3005,5651,3176]]],
 [".eha.a.e.....k...rrc.....c.p.p.p.p......h...p.........P.P.P.PP...H.C..C.R...K......EA.AEHR","w",[5269],1140,[5269,201,4450,1930,6061],[[5269,652,4450,2830,7888],[5269,1182,4450,2830,7888]]],
@@ -757,7 +743,7 @@ const PUZ=[
 ["...aa..R......k............pp.e.h..p....H........P....P.r...........R......A.A......K.....","m3",[6152,646],1180],
 ["..e.kaR.............R...................h...............P.r.........H.......A........K....","m3",[1802,1822],1180],
 [".....k.....Ha...r....h..c.....E.........R................PC.........E........A.......KA...","w",[3622],1180,[3622,464,2755,1265,6159,1457,2004],[[3622,1465,2003,454,2091,2257,1902],[3622,1492,2003,454,2091,4730,1902]]],
-["...aha.e.....k..c......r.......P......p.h.E.PPC........P....p.....HC....R...K.......A.A...","w",[2822],1180,[2822,3659,6925,1184,2903,383,5989],[[2822,1182,2903],[2822,1184,2903,383,5989]]],
+["...aha.e.....k..c......r.......P......p.h.E.PPC........P....p.....HC....R...K.......A.A...","w",[2822],1180,[2822,3659,6915,5352,2903,1193,4003],[[2822,1182,2903],[2822,1184,2903,383,5989]]],
 ["...a.a...r...k.......hc..c...p.H..p.p..................e..E..r.RC..A...H.....R.......KAE..","w",[2832],1180,[2832,2047,6953,1182,5253,2272,2092],[[2832,1174,6953,1998,5706,1643,3249],[2832,1930,3841,2311,6096]]],
 ["....ka.............rhacch..............p....R.PP.r....E....Pe..CCH...H.R....K.......AA.E..","w",[6915],1180,[6915,4457,6268,1756,5896,4276,5370],[[6915,1837,5370],[6915,2138,6290,5435,6458]]],
 ["....ka.............rhacch..............p....R.PP.r....E....Pe..CCH...H.R....K.......AA.E..","w",[6915],1180,[6915,4457,6268,1756,5896,4276,5370],[[6915,1837,5370],[6915,2138,6290,5435,5779]]],
@@ -821,12 +807,10 @@ const PUZ=[
 [".....a......k.a..................p..R.....c....rh..R.....r......C..CA...............AK....","m3",[3279],1340],
 ["...a.a.....C........r.k........ep..ep.P....p..........P...EP..P....C.......RKAr.....A...E.","m3",[6070],1340],
 ["..ea.a........k...h..ccr..e.p.p..........p..R.........P.P.P.C.......CH......AR.....rAK.E..","w",[5457],1440,[5457,1929,3995,211,6143,1283,4915],[[5457,207,5095,1929,3995,3522,6143],[5457,463,6262,1265,4713,454,6143]]],
-["...ak.........a.................................Ph........r................RCA.......K....","w",[6807],1440,[6807,5287,6998,6106,7726],[[6807,5296,7726],[6807,283,5188]]],
 ["...aka................c.h......r.E..pp.P..R.......P........E.P....e..HC......K......A.A...","w",[6334],1440,[6334,2857,7636,2056,7816],[[6334,464,3550,6021,3631],[6334,373,3550,5981,3631]]],
 ["...a.a........k...h...cr..e.p.pe.........p..R.........P.P.P...E.....CH......AR.....rcK.C..","w",[7736],1440,[7736,1273,6924],[[7736,2846,7009,1273,6143,1193,6924],[7736,1649,6924,2846,5277]]],
 ["....ca...Rh...........k............p....H.............P....P.P.............A.K....r...A...","w",[828],1440,[828,1993,1643,1182,2075],[[828,7399,1639,1993,1733],[828,921,1641]]],
 ["...a........k.a..r.......chp.r...p.p..HC.........He..P.P.EP.R...............K....R..A.A...","w",[4440],1440,[4440,4521,5279,2640,7317,283,2460],[]],
-["...ak.........a.................................Ph........r................RCA.......K....","w",[6807],1440,[6807,5287,6998,6106,7726],[[6807,5296,7726],[6807,283,5188]]],
 ["...k.aeH....a.....................p..p.p.....r............CPP.P...CE....c.R.........A.K...","m4",[6662],1690],
 ["....k..............c.R......................p...e..P.........P..r..CH......AA.....c...K...","m4",[6115],1690],
 ["....kaR.......H...............H...........................PP....r...........AK............","m4",[1281],1690],
@@ -945,7 +929,7 @@ function why(B,s,m,pre,post){const played=-post.score,A=J.apply(B,m),r=post.move
   else if(pre.score>MATE-200){const n=Math.ceil((MATE-pre.score)/2);tag='missm';x=`${n}수 외통이 있던 자리였습니다. 장군이 되는 수를 먼저 하나씩 다 확인해 보세요.`}
   else if(pre.score>15000&&pre.score<21000&&played<15000){tag='miss';x='점수로 이길 기회가 있었습니다. 상대를 10점 이하로 만들면 기물승입니다.'}
   else if(Math.abs(played)>19000&&Math.abs(played)<21000&&(()=>{let X=A;for(const y of post.pv||[]){if(y===PASS)break;X=J.apply(X,y);if(J.points(X)[s>0?0:1]<=10)return true}return false})()){tag='left';x='이대로면 내 점수가 10점 이하로 떨어져 기물패를 당합니다. 남은 기물부터 지키세요.'}
-  else if(Math.abs(played)>19000&&Math.abs(played)<21000){x='이대로면 궁끼리 마주 보는 빅장이 되어 점수로 승부가 납니다. 지금 점수로는 불리합니다.'}
+  else if(Math.abs(played)>19000&&Math.abs(played)<21000){x='이대로면 점수에서 밀려 기물패를 당합니다.'}
   else{const v=r&&r!==PASS?A[to(r)]:0,t=to(r),ak=r&&r!==PASS?A[from(r)]:0;
     if(v){const def=J.attackers(A,t,s).length,moved=t===to(m);
       if(moved){tag='hang';x=`${i_(nm(v))} 간 자리는 상대 ${i_(nm(ak))} 잡을 수 있는 곳입니다. `+(def?`되잡을 수는 있지만 바꾸면 손해입니다.`:'지켜 주는 기물도 없습니다.')}
@@ -973,9 +957,9 @@ function giTip(){const [x,y]=J.points(G.B),me=G.me>0?x:y,op=G.me>0?y:x,n=G.log.l
 let G=null,bd=null,tok=0;
 const LV=[['걸음마',{depth:1,n:420}],['초보',{depth:2,n:240}],['동네',{depth:3,n:110}],['중수',{depth:4,n:35}],['고수',{time:900}],['사범',{time:2600}]];
 const keysOf=g=>{let B=J.start(g.cho,g.han),s=1,k=[];for(const e of g.log){k.push(J.key(B,s));B=J.apply(B,e.m);s=-s}return k};
-function resume(){if(S.cur&&!G){G={...S.cur};let B=J.start(G.cho,G.han);G.f0=false;for(const e of G.log){G.f0=J.facing(B);B=J.apply(B,e.m)}G.B=B;G.s=G.log.length%2?-1:1}}
+function resume(){if(S.cur&&!G){G={...S.cur};let B=J.start(G.cho,G.han);for(const e of G.log)B=J.apply(B,e.m);G.B=B;G.s=G.log.length%2?-1:1}}
 function keep(){if(!G)S.cur=null;else{const {cho,han,me,lv,live,log}=G;S.cur=G.over?null:{cho,han,me,lv,live,log}}save()}
-function newGame(o){tok++;const rnd=()=>Object.keys(SETUPS)[Math.random()*4|0],op=o.op||rnd();G={cho:o.me>0?o.my:op,han:o.me>0?op:o.my,me:o.me,lv:o.lv,live:o.coach,log:[],s:1,f0:false,over:null};G.B=J.start(G.cho,G.han);keep();location.hash==='#play'?route():location.hash='play'}
+function newGame(o){tok++;const rnd=()=>Object.keys(SETUPS)[Math.random()*4|0],op=o.op||rnd();G={cho:o.me>0?o.my:op,han:o.me>0?op:o.my,me:o.me,lv:o.lv,live:o.coach,log:[],s:1,over:null};G.B=J.start(G.cho,G.han);keep();location.hash==='#play'?route():location.hash='play'}
 const myS=()=>G.me>0?G.cho:G.han,opS=()=>G.me>0?G.han:G.cho;
 function screenPlay(){if(!G)return playSetup();if(G.over)return review(G.rec,G.rec.log.length);
   main.innerHTML=`<div class="split"><div class="band"><div class="vs"><span id="vs1"></span><span id="vs2"></span></div><div class="bd" id="bd"></div></div><div class="side"><div id="act" class="row"></div><div class="row" id="ctl"><button id="hint">힌트</button><button id="read">판 읽기</button><button id="tryb">놓아보기</button><button id="undo">무르기</button><button id="more">더보기</button></div><div class="row" id="ask"><button id="iw">상대는 왜 저렇게 뒀지?</button>${aiBtn('iq')}</div><div id="qa"></div><div id="note" class="note" aria-live="polite"></div><div id="plan"></div></div></div>`;
@@ -988,10 +972,10 @@ function askPass(){const [x,y]=J.points(G.B),me=G.me>0?x:y,op=G.me>0?y:x,l=G.log
 function head(){const [x,y]=J.points(G.B),f=v=>v%1?v.toFixed(1):v;$('#vs1').textContent=`${LV[G.lv][0]} · ${G.me>0?'한':'초'} ${f(G.me>0?y:x)}점`;$('#vs2').textContent=`나 · ${G.me>0?'초':'한'} ${f(G.me>0?x:y)}점`}
 function turn(say){if(!G||G.over)return;G.busy=false;G.h=0;head();$('#act').innerHTML='';$('#ctl').hidden=false;$('#ask').hidden=false;$('#iw').textContent='상대는 왜 저렇게 뒀지?';delete $('#iw').dataset.alt;$('#iw').onclick=showIntent;const s=G.s,k=++tok;
   if(isMate(G.B,s))return finish(s===G.me?'lose':'win');
-  const fc=J.facing(G.B);if(fc&&G.f0)return finish('big');const eb=endBy(G);if(eb)return finish(eb);
-  if(s!==G.me){if(!say)note('','상대가 생각하고 있습니다',fc?'빅장입니다. 상대가 피하지 않으면 점수로 승부합니다.':'');return aiMove(k)}
+  const eb=endBy(G);if(eb)return finish(eb);
+  if(s!==G.me){if(!say)note('','상대가 생각하고 있습니다','');return aiMove(k)}
   bd.set(G.B,{turn:s,last:bd.last});G.t=null;G.pre=gthink(G.B,s,{time:800,keys:keysOf(G)});G.preB=G.B;
-  if(!say){const chk=J.check(G.B,s);note(chk?'bad':'',chk?'장군입니다':G.log.length<2?'첫 수를 둘 차례입니다':'내 차례입니다',chk?'피하기, 막기, 잡기. 세 가지를 순서대로 확인하세요.':fc?'빅장입니다. 궁을 비키거나 사이를 막지 않으면 지금 점수로 승부가 납니다.':G.log.length<2?'아래 포진 계획의 빨간 단계를 눌러 보세요.':giTip()||'두기 전에 상대가 방금 왜 그렇게 뒀는지부터 생각해 보세요.')}
+  if(!say){const chk=J.check(G.B,s);note(chk?'bad':'',chk?'장군입니다':G.log.length<2?'첫 수를 둘 차례입니다':'내 차례입니다',chk?'피하기, 막기, 잡기. 세 가지를 순서대로 확인하세요.':G.log.length<2?'아래 포진 계획의 빨간 단계를 눌러 보세요.':giTip()||'두기 전에 상대가 방금 왜 그렇게 뒀는지부터 생각해 보세요.')}
   drawPlan(k)}
 /* 추천 수 아래에 '잡히지 않나요?' 설명과 시연 버튼을 붙인다 */
 async function tellBait(m){const k=tok,B=G.B,s=G.s,w=await bait(B,s,m);if(!w||k!==tok||!$('#ctl'))return;$('#note').insertAdjacentHTML('beforeend',`<p>${w.t}</p>`);
@@ -1014,10 +998,10 @@ async function aiMove(k){const t0=Date.now(),B=G.B,s=G.s,c=LV[G.lv][1],keys=keys
   if(!m){if(c.n){const r=await gthink(B,s,{depth:c.depth,all:true,keys,time:2500});m=r.move;if(r.all&&r.score<15000){let bs=-1e9;for(const [x,v] of r.all){const w=v+Math.random()*c.n;if(w>bs){bs=w;m=x}}}}
     else m=(await gthink(B,s,{time:c.time,keys})).move}
   await new Promise(r=>setTimeout(r,Math.max(0,450-(Date.now()-t0))));if(k!==tok||!G||G.over)return;
-  G.f0=J.facing(B);G.cap=m!==PASS&&B[to(m)]!==0;G.log.push({m});G.s=-s;const on=$('#bd');if(on)G.B=bd.play(m);else G.B=J.apply(B,m);keep();if(!on)return;
+  G.cap=m!==PASS&&B[to(m)]!==0;G.log.push({m});G.s=-s;const on=$('#bd');if(on)G.B=bd.play(m);else G.B=J.apply(B,m);keep();if(!on)return;
   if(m===PASS){turn();note('','상대가 한 수 쉬었습니다')}else turn()}
 async function userMove(m){if(!G||G.busy||G.s!==G.me)return;G.busy=true;const g=G,k=++tok,B=g.B,s=g.s,preP=g.pre;const en={m};
-  const f0=g.f0;g.f0=J.facing(B);g.log.push(en);g.s=-s;g.cap=m!==PASS&&B[to(m)]!==0;g.B=bd.play(m);$('#plan')&&(head());keep();
+  g.log.push(en);g.s=-s;g.cap=m!==PASS&&B[to(m)]!==0;g.B=bd.play(m);$('#plan')&&(head());keep();
   if(isMate(g.B,g.s)){en.sc=MATE;en.l=0;return finish('win')}
   {const eb=endBy(g);if(eb){en.sc=0;en.l=0;return finish(eb)}}
   if(g.live)note('','코치가 보고 있습니다');const pre=await preP;if(k!==tok)return;
@@ -1028,13 +1012,13 @@ async function userMove(m){if(!G||G.busy||G.s!==G.me)return;G.busy=true;const g=
   if(g.live&&loss>=200){const big=loss>=600?'악수입니다':loss>=350?'실수입니다':'아쉬운 수입니다';bd.show({arrows:[[post.move,'r']]});note('bad',big,en.x,`<span class="dim">약 ${pt(Math.min(loss,3000))}점 손해</span>`);addWhyPt(B,s,m,en.pv,en.qv,loss,()=>k===tok);
     $('#ctl').hidden=true;$('#act').innerHTML='<button class="go" id="re">다시 두기</button><button id="sol">더 좋은 수 보기</button><button id="go">그대로 진행</button>';
     const rec=()=>{if(!en.k){en.k=1;S.tags[en.t]=(S.tags[en.t]||0)+1;addMiss({b:enc(nB(B,s)),a:[nM(pre.move,s)],k:'g',t:en.t,x:en.y});save()}};rec();
-    const back=()=>{tok++;g.log.pop();g.s=s;g.B=B;g.f0=f0;keep();bd.set(B,{last:g.log.length?g.log[g.log.length-1].m:null})};
+    const back=()=>{tok++;g.log.pop();g.s=s;g.B=B;keep();bd.set(B,{last:g.log.length?g.log[g.log.length-1].m:null})};
     $('#re').onclick=()=>{back();turn(true);note('','다시 생각해 보세요',RX[en.t]==='d'?'이번에는 내 기물이 잡히는 곳이 없는지 먼저 보세요.':'장군이 되는 수와 잡는 수를 먼저 다 찾아보세요.')};
     $('#sol').onclick=()=>{back();turn(true);bd.show({arrows:[[pre.move,'b']]});note('good','이 수가 더 좋습니다',en.y);tellBait(pre.move)};
     $('#go').onclick=()=>{turn()}}
   else{if(g.live){const q=pre.move===m&&m!==PASS&&pre.score<MATE-200;note(q?'good':'',q?'좋은 수입니다':loss<80?'괜찮습니다':'조금 느슨합니다',q?describe(B,s,m):loss>=80&&loss<200?'더 좋은 수는 '+describe(B,s,pre.move):'');turn(true)}else turn()}}
 function undo(){if(!G||!G.log.length)return;tok++;const mine=G.me>0?0:1;let n=G.log.length;do{n--}while(n>0&&n%2!==mine);if(n%2!==mine)n=G.log.length>mine?mine:0;G.log.length=Math.max(0,n);
-  let B=J.start(G.cho,G.han);G.f0=false;for(const e of G.log){G.f0=J.facing(B);B=J.apply(B,e.m)}G.B=B;G.s=G.log.length%2?-1:1;keep();bd.set(B,{last:G.log.length?G.log[G.log.length-1].m:null});turn()}
+  let B=J.start(G.cho,G.han);for(const e of G.log)B=J.apply(B,e.m);G.B=B;G.s=G.log.length%2?-1:1;keep();bd.set(B,{last:G.log.length?G.log[G.log.length-1].m:null});turn()}
 async function hint(){if(!G||G.s!==G.me||G.busy)return;const k=tok,p=await G.pre;if(k!==tok)return;const B=G.B,m=p.move,h=G.h=(G.h||0)+1;
   if(m===PASS)return note('','한 수 쉬는 것도 방법입니다',describe(B,G.s,m));
   if(h===1){const c=B[to(m)],ck=J.check(J.apply(B,m),-G.s);note('','힌트 1',p.score>MATE-200?'외통이 있습니다. 장군이 되는 수를 모두 찾아보세요.':c?'잡을 수 있는 기물이 있습니다.':ck?'장군을 부르는 수가 좋습니다.':J.attackers(B,from(m),-G.s).length?'내 기물 하나가 위험합니다.':G.log.length<20?'아직 안 나온 기물이나 차길을 생각해 보세요.':'더 활발해질 수 있는 기물이 하나 있습니다.','한 번 더 누르면 움직일 기물을 알려 드립니다.')}
@@ -1047,8 +1031,8 @@ async function readBoard(){if(!G||G.s!==G.me||G.busy)return;const k=tok,B=G.B,s=
   const mi=hang(s),yo=hang(-s),lz=[];for(let q=0;q<90;q++){const v=B[q]*s;if(v>=3&&v<=6){const n=J.reach(B,q).filter(x=>B[x]*s<=0).length,home=(s>0?q/9|0:9-(q/9|0))===9;if(home||n===0)lz.push([q,n])}}lz.sort((x,y)=>x[1]-y[1]);
   bd.show({arrows:ar,rings:[...mi.map(q=>[q,'r']),...yo.map(q=>[q,'g']),...lz.slice(0,1).map(q=>[q[0],'b'])],sel:-1});
   note('','판 읽기 3단계',`<b>상대 노림</b> ${a}`,`<b>걸린 기물</b> ${mi.length?'내 '+mi.map(q=>nm(B[q])).join(', ')+' 위험(빨강). ':'내 쪽은 안전합니다. '}${yo.length?'상대 '+yo.map(q=>nm(B[q])).join(', ')+' 노려볼 만함(초록).':''}`,`<b>쉬는 기물</b> ${lz.length?`파란 원의 ${i_(nm(B[lz[0][0]]))} 가장 일을 안 하고 있습니다.`:'모든 기물이 나와 있습니다.'}`)}
-function finish(k){tok++;const g=G,[x,y]=J.points(g.B),mine=g.me>0?x:y,his=g.me>0?y:x;let win=k==='win'||(['ten','pass','m200','big'].includes(k)&&mine>his);
-  const T={win:'외통으로 이겼습니다',lose:'외통으로 졌습니다',resign:'기권했습니다',ten:`${win?'기물승':'기물패'} · ${win?'상대':'나'} ${win?his:mine}점`,pass:`${win?'기물승':'기물패'} · 양쪽 쉼`,m200:`${win?'기물승':'기물패'} · 200수`,big:`빅장, 점수로 ${win?'이겼습니다':'졌습니다'}`}[k];
+function finish(k){tok++;const g=G,[x,y]=J.points(g.B),mine=g.me>0?x:y,his=g.me>0?y:x;let win=k==='win'||(['ten','pass','m200'].includes(k)&&mine>his);
+  const T={win:'외통으로 이겼습니다',lose:'외통으로 졌습니다',resign:'기권했습니다',ten:`${win?'기물승':'기물패'} · ${win?'상대':'나'} ${win?his:mine}점`,pass:`${win?'기물승':'기물패'} · 양쪽 쉼`,m200:`${win?'기물승':'기물패'} · 200수`}[k];
   const rec={d:today(),res:win?1:0,T,cho:g.cho,han:g.han,me:g.me,lv:g.lv,log:g.log};if(!g.live)g.log.forEach((e,i)=>{if(e.l>=200&&!e.k){e.k=1;S.tags[e.t]=(S.tags[e.t]||0)+1;let B=J.start(g.cho,g.han);for(let j=0;j<i;j++)B=J.apply(B,g.log[j].m);addMiss({b:enc(nB(B,g.me)),a:[nM(e.b,g.me)],k:'g',t:e.t,x:e.y})}});
   g.over=k;g.rec=rec;if(g.log.length>=10){S.games.unshift(rec);S.games.length=Math.min(S.games.length,10);day().g++}keep();if(location.hash==='#play')review(rec,rec.log.length)}
 function playSetup(){const o=S.setup;const chip=(n,k,L,c)=>`<div class="chips ${c||''}" data-k="${k}">${L.map(([v,h])=>`<button data-v="${v}" aria-pressed="${String(o[k])===String(v)}">${h}</button>`).join('')}</div>`;
@@ -1068,7 +1052,7 @@ function review(R,at){const Bs=[J.start(R.cho,R.han)];for(const e of R.log)Bs.pu
   <button class="go" id="ct">여기서 이어 두기</button><div class="row" id="rv"><button id="rb">더 나은 수</button><button id="rt0">놓아보기</button>${aiBtn('rq')}<button id="again">${R.back?'나가기':'새 대국'}</button></div><div id="qa"></div>
   <div id="note" class="note"></div><div><p class="dim">형세 (위쪽이 내가 유리)</p><svg id="graph" role="img" aria-label="형세 그래프"></svg></div>
   <div><h3>승부처 ${bad.length}곳</h3><p class="dim">한 수 평균 ${pt(avg)}점 손해 · 오답에 저장됨</p>${bad.map(x=>`<button class="game" data-i="${x.i}"><span>${x.i+1}수째 · ${TG[x.e.t]||''}</span><b style="color:var(--red)">−${pt(x.e.l)}점</b></button>`).join('')}</div></div></div>`;
-  const b=Board($('#bd'),{view:R.me}),N=R.log.length,sd=k=>k%2?-1:1;bd=b;const fin=isMate(Bs[N],sd(N))||(N>1&&J.facing(Bs[N])&&J.facing(Bs[N-1]))||!!endBy({B:Bs[N],s:sd(N),log:R.log,cap:N>0&&R.log[N-1].m!==PASS&&Bs[N-1][to(R.log[N-1].m)]!==0});let rk=0;function show(){rk++;const e=R.log[i];$$('#nav button').forEach(x=>x.disabled=+x.dataset.d<0?i===0:i===N);$('#rb').disabled=!e;$('#ct').disabled=i===N&&fin;b.set(Bs[i],{last:i?R.log[i-1].m:null,arrows:e?[[e.m,e.l>=200?'r':'b'],...(e.l>=200?[[e.b,'b']]:[])]:[]});$('#ply').textContent=`${i} / ${N}수`;
+  const b=Board($('#bd'),{view:R.me}),N=R.log.length,sd=k=>k%2?-1:1;bd=b;const fin=isMate(Bs[N],sd(N))||!!endBy({B:Bs[N],s:sd(N),log:R.log,cap:N>0&&R.log[N-1].m!==PASS&&Bs[N-1][to(R.log[N-1].m)]!==0});let rk=0;function show(){rk++;const e=R.log[i];$$('#nav button').forEach(x=>x.disabled=+x.dataset.d<0?i===0:i===N);$('#rb').disabled=!e;$('#ct').disabled=i===N&&fin;b.set(Bs[i],{last:i?R.log[i-1].m:null,arrows:e?[[e.m,e.l>=200?'r':'b'],...(e.l>=200?[[e.b,'b']]:[])]:[]});$('#ply').textContent=`${i} / ${N}수`;
     if(!e)note(R.res?'good':'bad',R.T,'◀ 로 한 수씩 되돌아가 보세요.');else if(e.l>=150)note('bad',`약 ${pt(e.l)}점 손해`,e.x.replace(' 두기 전에 "상대가 방금 왜 저기 뒀지?"를 먼저 물어보세요.',''),'<b>더 좋은 수</b> '+e.y),addWhyPt(Bs[i],R.me,e.m,e.pv,e.qv,e.l,(j=>()=>i===j)(i)),(j=>bait(Bs[j],R.me,e.b).then(w=>{if(w&&i===j&&$('#graph'))$('#note').insertAdjacentHTML('beforeend',`<p>${w.t}</p>`)}))(i);else note('',(i%2?-1:1)===R.me?'내 수':'상대 수',(i%2?-1:1)===R.me?describe(Bs[i],R.me,e.m):'');dot()}
   const g=$('#graph');function dot(){const w=g.clientWidth||300,h=110,n=Math.max(1,R.log.length),X=k=>6+k/n*(w-12),Y=v=>h/2-Math.max(-1500,Math.min(1500,v))/1500*(h/2-8),P=mine.map(x=>`${X(x.i).toFixed(1)},${Y(x.e.sc).toFixed(1)}`);
     g.setAttribute('viewBox',`0 0 ${w} ${h}`);g.innerHTML=`<path d="M0 ${h/2}H${w}" stroke="var(--line)" stroke-width="2"/><polyline points="${P.join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2.5"/>`+bad.map(x=>`<circle cx="${X(x.i)}" cy="${Y(x.e.sc)}" r="5" fill="var(--red)"/>`).join('')+`<path d="M${X(i)} 0V${h}" stroke="var(--cho)" stroke-width="2"/>`}
@@ -1094,8 +1078,8 @@ const rid=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return [...a].
 /* 기록(log)을 처음부터 순서대로 읽어 지금 상태를 만든다. 양쪽 폰이 같은 결과를 얻는다 */
 function fold(T){const o={meta:T.meta,n:0,phase:T.meta?(T.seat&&T.seat.g?'set':'wait'):'none',hs:T.meta?T.meta.side:1,set:{},mv:[],end:null,uq:'',again:{},say:null,cho:'',han:'',at:0,games:0};
   const sd=w=>w==='h'?o.hs:-o.hs,full=()=>{const v=()=>({m:o.meta.tc-1,b:BN});o.clk={h:v(),g:v()}},fresh=()=>{o.set={};o.mv=[];o.end=null;o.uq='';o.again={};o.say=null};
-  const pos=()=>{let B=J.start(o.cho,o.han),s=1,f0=false,cap=false,keys=[];for(const m of o.mv){keys.push(J.key(B,s));f0=J.facing(B);cap=m!==PASS&&B[to(m)]!==0;B=J.apply(B,m);s=-s}Object.assign(o,{B,s,f0,cap,keys})};
-  const judge=()=>{const g={B:o.B,s:o.s,cap:o.cap,log:o.mv.map(m=>({m}))};let k='';if(isMate(o.B,o.s))return o.end={k:'mate',w:-o.s};if(J.facing(o.B)&&o.f0)k='big';else k=endBy(g);if(k){const [x,y]=J.points(o.B);o.end={k,w:x>y?1:-1}}};
+  const pos=()=>{let B=J.start(o.cho,o.han),s=1,cap=false,keys=[];for(const m of o.mv){keys.push(J.key(B,s));cap=m!==PASS&&B[to(m)]!==0;B=J.apply(B,m);s=-s}Object.assign(o,{B,s,cap,keys})};
+  const judge=()=>{const g={B:o.B,s:o.s,cap:o.cap,log:o.mv.map(m=>({m}))};let k='';if(isMate(o.B,o.s))return o.end={k:'mate',w:-o.s};k=endBy(g);if(k){const [x,y]=J.points(o.B);o.end={k,w:x>y?1:-1}}};
   const L=T.log||{};for(;;){const e=L[String(o.n).padStart(4,'0')];if(!e)break;o.n++;const w=e.by,me=sd(w);
     if(e.a==='say'){o.say={by:w,t:SAY[e.v]||'',n:o.n};continue}
     if(o.phase==='set'){if(e.a==='set'&&SETUPS[e.v]&&!o.set[w]){o.set[w]=e.v;if(o.set.h&&o.set.g){o.cho=o.set[o.hs>0?'h':'g'];o.han=o.set[o.hs>0?'g':'h'];o.phase='play';o.at=e.at;o.games++;full();pos()}}continue}
@@ -1179,11 +1163,11 @@ function screenRoom(id){const r=R0=Room(id);let shown='',mvN=-1,lastSay=0,view=1
     if(isBy(o.meta.tc)){const c=watch(o,w);left=c.t;e.textContent=c.by?` 초읽기 ${c.t}초 (${c.b}번 남음)`:` 남은 시간 ${ms(c.t)}`;e.style.color=c.by?'var(--red)':'';if(c.by&&c.t<=10&&c.t>0&&w===r.role&&sent===null&&tick!==c.t){tick=c.t;if(!S.mute&&AC&&AC.state==='running'&&!document.hidden)knock(AC,AC.destination,AC.currentTime,c.t<=3?620:480,.22)}}
     else{left=Math.ceil(o.meta.tc-el);e.textContent=` 남은 시간 ${Math.max(0,left)}초`;e.style.color=left<=10?'var(--red)':''}
     if(el>limit(o,w)+2&&r.role&&w!==r.role&&sent===null)r.add('time',undefined,z=>z.phase==='play'&&z.at===o.at)}
-  function msg(o){const me=view,mine=r.role&&o.s===me&&sent===null,ck=sent===null&&J.check(o.B,o.s),l=o.mv[o.mv.length-1];note(mine&&ck?'bad':'',mine?(ck?'장군입니다. 내 차례':'내 차례입니다'):r.role?'상대 차례입니다':`${nmOf(who(o,o.s))}님 차례입니다`,`${o.mv.length+(sent!==null?1:0)}수째.<b id="tm"></b>`,!r.live?'연결이 끊겨 다시 잇고 있습니다.':'',l===PASS?`${mine?'상대가':'내가'} 한 수 쉬었습니다. 이어서 쉬면 점수로 끝납니다.`:J.facing(o.B)?'빅장입니다. 풀지 않으면 점수로 승부합니다.':'',o.say&&o.n-o.say.n<6?`<b>${o.say.by===r.role?'나':nmOf(o.say.by)}</b>: ${o.say.t}`:'');clock()}
+  function msg(o){const me=view,mine=r.role&&o.s===me&&sent===null,ck=sent===null&&J.check(o.B,o.s),l=o.mv[o.mv.length-1];note(mine&&ck?'bad':'',mine?(ck?'장군입니다. 내 차례':'내 차례입니다'):r.role?'상대 차례입니다':`${nmOf(who(o,o.s))}님 차례입니다`,`${o.mv.length+(sent!==null?1:0)}수째.<b id="tm"></b>`,!r.live?'연결이 끊겨 다시 잇고 있습니다.':'',l===PASS?`${mine?'상대가':'내가'} 한 수 쉬었습니다. 이어서 쉬면 점수로 끝납니다.`:'',o.say&&o.n-o.say.n<6?`<b>${o.say.by===r.role?'나':nmOf(o.say.by)}</b>: ${o.say.t}`:'');clock()}
   function paint(o){const n=o.mv.length,l=o.mv[n-1]||null;if(sent!==null&&n<mvN){return}
     if(n===mvN+1&&mvN>=0&&l){bd.play(l)}
     mvN=n;const my=r.role&&o.s===mySd(o);bd.set(o.B,{turn:o.phase==='play'&&my&&sent===null?o.s:0,last:l});names(o);
-    if(o.phase==='over'){const w=o.end.w===view,[x,y]=J.points(o.B),T={mate:'외통',quit:'기권',time:'시간패',big:'빅장 점수',ten:'기물승 (10점 이하)',pass:'기물승 (양쪽 쉼)',m200:'기물승 (200수)'}[o.end.k];
+    if(o.phase==='over'){const w=o.end.w===view,[x,y]=J.points(o.B),T={mate:'외통',quit:'기권',time:'시간패',ten:'기물승 (10점 이하)',pass:'기물승 (양쪽 쉼)',m200:'기물승 (200수)'}[o.end.k];
       const h=r.role?(w?'이겼습니다':'졌습니다'):`${nmOf(who(o,o.end.w))}님이 이겼습니다`;note(r.role?(w?'good':'bad'):'',h,`${T}. ${n}수, 초 ${x}점 한 ${y}점.`,o.again[opp()]&&!o.again[r.role]?'<b>상대가 한 판 더 두자고 합니다.</b>':o.again[r.role]?'상대의 대답을 기다리고 있습니다.':'',o.say?`<b>${o.say.by===r.role?'나':nmOf(o.say.by)}</b>: ${o.say.t}`:'');
       const rec=keepGame(o,T,w);$('#act').innerHTML=r.role?`<button class="go" id="ag" ${o.again[r.role]?'disabled':''}>한 판 더</button><button id="rv">복기하기</button>`:'<button id="rv">복기하기</button>';$('#ag')&&($('#ag').onclick=()=>r.add('again',undefined,z=>z.phase==='over'&&!z.again[r.role]));$('#rv').onclick=()=>{shown='rv';r.cb=()=>{};clearInterval(rTm);netReview(rec,()=>{shown='';location.hash==='#r-'+id?route():location.hash='r-'+id})};
       $('#rc').innerHTML='<button id="sy">인사하기</button>';if(r.role)$('#sy').onclick=say;else $('#rc').innerHTML='';return}
@@ -1369,6 +1353,7 @@ const scT=v=>v>MATE-200?`${Math.ceil((MATE-v)/2)}수 외통승`:v<-MATE+200?`${M
 const GUIDE=`당신은 한국 장기를 가르치는 친절한 과외 선생님입니다. 학생은 급수가 낮은 동호인입니다. 아래 "엔진 분석"은 이 앱의 장기 엔진이 계산한 사실입니다.
 규칙
 - 전술에 관한 말(잡힌다, 외통이다, 이득이다)은 엔진 분석이나 check_move 도구 결과에 있는 것만 하세요. 확실하지 않으면 check_move로 확인하고, 그래도 모르면 모른다고 하세요.
+- 이 앱에는 빅장이 없습니다. 궁끼리 마주 보아도 아무 일도 없으니 빅장을 언급하거나 권하지 마세요.
 - 장기와 체스, 중국 장기는 규칙이 다릅니다. 포는 기물 하나를 넘어 움직이고 포를 넘거나 잡지 못합니다. 상은 직선 한 칸 뒤 대각선 두 칸, 마는 직선 한 칸 뒤 대각선 한 칸이며 길목(멱)이 막히면 못 갑니다. 궁성 안에서는 대각선으로도 다닙니다.
 - 좌표는 "위에서 몇째 줄,왼쪽에서 몇째 칸"이고 학생 화면 기준입니다. 학생에게는 좌표 숫자를 말하지 말고 "오른쪽 차", "가운데 포"처럼 말하세요.
 - 의도를 묻는 질문에는 그 수가 막은 것, 다음에 노리는 것, 모양을 갖추는 뜻을 나눠 설명하세요. 상대는 컴퓨터이고 낮은 단계에서는 일부러 느슨한 수도 둡니다. 나쁜 수였으면 솔직하게 그렇다고 하세요.
@@ -1409,7 +1394,7 @@ function tryBoard(o){const L=[{B:o.B,s:o.s,m:o.last||null}],intro=o.intro||'양�
     $('#tb').disabled=i===0;$('#t0').disabled=i===0;$('#tf').disabled=i>=L.length-1;const [p,q]=J.points(x.B),f=v=>v%1?v.toFixed(1):v;$('#ts').textContent=`초 ${f(p)} : 한 ${f(q)}`;
     if(isMate(x.B,x.s)){best=null;$('#tr').disabled=$('#tc').disabled=true;b.set(x.B,{turn:0,last:x.m});return note(mine?'bad':'good',`외통입니다. ${mine?'상대':'내'}가 이겼습니다`,'무르기로 돌아가 다른 수도 놓아 보세요.')}
     if(o.gi&&i&&(p<=10||q<=10)){best=null;$('#tr').disabled=$('#tc').disabled=true;b.set(x.B,{turn:0,last:x.m});const w=(p>q)===(me>0);return note(w?'good':'bad',w?'기물승입니다':'기물패입니다',`${p<=10?'초':'한'}가 10점 이하가 되었습니다. 무르기로 돌아가 다른 수도 놓아 보세요.`)}
-    $('#tr').disabled=$('#tc').disabled=false;const h=`${mine?'내':'상대'} 차례 (${who})`,ck=J.check(x.B,x.s)?'장군입니다.':J.facing(x.B)?'빅장입니다. 풀지 않으면 점수로 승부합니다.':'';
+    $('#tr').disabled=$('#tc').disabled=false;const h=`${mine?'내':'상대'} 차례 (${who})`,ck=J.check(x.B,x.s)?'장군입니다.':'';
     note('',h,ck,i?'형세를 보고 있습니다.':intro);best=think(x.B,x.s,{time:700,gi:!!o.gi});const r=await best;if(!live(k))return;
     const v=r.score*x.s*me,a=Math.abs(v),w=a>MATE-200?`${v>0?'내':'상대'}가 ${Math.ceil((MATE-a)/2)}수 안에 외통으로 이길 수 있습니다.`:a>15000?`점수 승부로 ${v>0?'내':'상대'}가 이기는 흐름입니다.`:a<100?'서로 비슷합니다.':`${v>0?'내':'상대'}가 약 ${pt(a)}점 유리합니다.`;
     note('',h,ck,`<b>형세</b> ${w}`,i?'':intro)}
@@ -1462,7 +1447,7 @@ function screenRecord(){const th=[['외통','m'],['잡기','w'],['지키기','d'
   <div><h2>설정</h2><div class="chips two" id="hn"><button data-v="0" aria-pressed="${!S.han}">한자 기물</button><button data-v="1" aria-pressed="${S.han}">한글 기물</button></div><div class="chips two" id="mu" style="margin-top:8px"><button data-v="0" aria-pressed="${!S.mute}">효과음 켜기</button><button data-v="1" aria-pressed="${!!S.mute}">효과음 끄기</button></div><p style="margin-top:10px" class="row"><button id="rule">규칙과 용어</button></p></div></div>`;
   $$('.game').forEach(b=>b.onclick=()=>{const g=S.games[+b.dataset.i];g.who?netReview(g,()=>route()):review(g)});$$('#hn button').forEach(b=>b.onclick=()=>{S.han=b.dataset.v==='1';save();screenRecord()});
   $$('#mu button').forEach(b=>b.onclick=()=>{S.mute=b.dataset.v==='1';save();screenRecord();main.scrollTop=main.scrollHeight;if(!S.mute){wake();setTimeout(()=>{if(AC&&AC.state==='running')sound(AC,AC.destination,AC.currentTime+.02,false,false)},120)}});
-  $('#rule').onclick=()=>dlg(`<h2>규칙과 용어</h2><p><b>점수</b> 차 13, 포 7, 마 5, 상 3, 사 3, 졸·병 2. 한은 덤 1.5점.</p><p><b>포</b> 기물 하나를 넘어서만 움직입니다. 포는 포를 넘거나 잡지 못합니다.</p><p><b>멱</b> 마와 상이 가는 길목. 막히면 못 갑니다.</p><p><b>빅장</b> 궁끼리 마주 본 상태. 다음 수에 풀지 않으면 점수로 승부합니다.</p><p><b>기물승</b> 아래 중 하나가 되면 점수가 높은 쪽이 이깁니다.<br>1. 한쪽 점수가 10점 이하가 됨 (한은 덤 포함)<br>2. 양쪽이 연달아 한 수 쉼<br>3. 200수가 됨 (그때 잡거나 장군을 부르면 연장)</p><p><b>외통</b> 장군을 피할 수 없는 상태. 지는 것입니다.</p><p><b>면포</b> 궁 바로 앞에 선 포. <b>진마</b> 앞으로 나간 마. <b>귀마</b> 궁의 귀에 선 마. <b>귀윗상</b> 귀 위로 나간 상.</p><p><b>맞상</b> 귀마끼리 상이 마주 보는 차림. <b>엇상</b> 엇갈린 차림.</p><p class="dim">같은 모양 세 번 반복은 금지입니다. 대회나 다른 앱의 규정과 다를 수 있습니다.</p>`,[['닫기']])}
+  $('#rule').onclick=()=>dlg(`<h2>규칙과 용어</h2><p><b>점수</b> 차 13, 포 7, 마 5, 상 3, 사 3, 졸·병 2. 한은 덤 1.5점.</p><p><b>포</b> 기물 하나를 넘어서만 움직입니다. 포는 포를 넘거나 잡지 못합니다.</p><p><b>멱</b> 마와 상이 가는 길목. 막히면 못 갑니다.</p><p><b>기물승</b> 아래 중 하나가 되면 점수가 높은 쪽이 이깁니다.<br>1. 한쪽 점수가 10점 이하가 됨 (한은 덤 포함)<br>2. 양쪽이 연달아 한 수 쉼<br>3. 200수가 됨 (그때 잡거나 장군을 부르면 연장)</p><p><b>외통</b> 장군을 피할 수 없는 상태. 지는 것입니다.</p><p><b>면포</b> 궁 바로 앞에 선 포. <b>진마</b> 앞으로 나간 마. <b>귀마</b> 궁의 귀에 선 마. <b>귀윗상</b> 귀 위로 나간 상.</p><p><b>맞상</b> 귀마끼리 상이 마주 보는 차림. <b>엇상</b> 엇갈린 차림.</p><p class="dim">같은 모양 세 번 반복은 금지입니다. 대회나 다른 앱의 규정과 다를 수 있습니다.</p>`,[['닫기']])}
 /* ---------- 화면 이동 ---------- */
 const TB=[['today','오늘','M4 11l8-7 8 7v9H4zM10 20v-6h4v6'],['play','대국','M8 3h8l5 5v8l-5 5H8l-5-5V8zM9 12h6M12 9v6'],['puzzle','문제','M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2M12 18v.01M4 3h16v18H4z'],['opening','포진','M4 4v16M12 4v16M20 4v16M4 8h16M4 16h16'],['record','기록','M4 20V10M10 20V4M16 20v-8M21 20H3']];
 $('#tabs').innerHTML=TB.map(t=>`<button data-h="${t[0]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${t[2]}"/></svg>${t[1]}</button>`).join('');
