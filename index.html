@@ -893,13 +893,18 @@ function Board(el,o){const b={B:null,view:1,turn:0,sel:-1,last:null,arrows:[],ri
   return b}
 /* ---------- 코치의 말 ---------- */
 /* 추천 수가 잡히는 자리로 갈 때: 상대가 잡으면 어떻게 되는지 확인해서 설명 */
-async function bait(B,s,m){if(!m||m===PASS)return null;const A=J.apply(B,m),t=to(m);if(isMate(A,-s))return null;const C=J.legal(A,-s,false).filter(x=>to(x)===t);if(!C.length)return null;
+async function bait(B,s,m){if(!m||m===PASS)return null;const A=J.apply(B,m),t=to(m);if(isMate(A,-s))return null;const C=J.legal(A,-s,false).filter(x=>to(x)===t);if(!C.length)return hole(A,s,m);
   let w=null;for(const c of C.slice(0,3)){const X=J.apply(A,c),r=await think(X,s,{depth:7,time:600});if(!w||r.score<w.r.score)w={c,X,r}}
   const {c,X,r}=w,p=nm(B[from(m)]),h=`상대 ${i_(nm(A[from(c)]))} ${eul(p)} 잡으면 `,q=r.move&&r.move!==PASS?nm(X[from(r.move)]):'';let x,L=[m,c];
   if(r.score>MATE-200){const n=Math.ceil((MATE-r.score)/2);L.push(...r.pv);if(n===1){L.length=3;x=`내가 ${eul(q)} 움직여 바로 외통입니다. `+mateWhy(nB(J.apply(X,r.move),s)).join(' ')}else x=`내가 ${eul(q)} 움직이는 수부터 ${n}수 외통이 됩니다.`}
   else if(!q)return null;
   else{L.push(r.move);const v=X[to(r.move)];x=to(r.move)===t?`내 ${i_(q)} ${eul(nm(v))} 되잡습니다.`:v?`나는 ${uro(q)} ${eul(nm(v))} 잡습니다.`:J.check(J.apply(X,r.move),-s)?`나는 ${uro(q)} 장군을 부르며 공격을 이어 갑니다.`:`나는 ${eul(q)} 움직여 다른 곳에서 더 큰 이득을 봅니다.`}
   return{t:`<b>잡혀도 됩니다</b> ${h}${x}`,L}}
+/* 둔 기물이 아닌 다른 기물이 잡히는 자리일 때: 잡으면 내가 무엇을 되갚는지. 되갚는 것이 분명할 때만 말한다 */
+async function hole(A,s,m){const v=x=>val(A[to(x)]),C=J.legal(A,-s,false).filter(x=>A[to(x)]&&(v(x)>val(A[from(x)])+50||!J.attackers(A,to(x),s).length)).sort((a,b)=>v(b)-v(a));if(!C.length||J.check(A,-s))return null;
+  const c=C[0],X=J.apply(A,c),r=await think(X,s,{depth:7,time:700});let no='';if(Math.abs(A[to(c)])===7){const P=[];for(let v=0;v<90;v++)if(A[vw(v,s)]===A[to(c)])P.push([v%9,v]);P.sort((x,y)=>x[0]-y[0]||x[1]-y[1]);no=`왼쪽에서 ${P.findIndex(x=>x[1]===vw(to(c),s))+1}번째 `}if(!r.move||r.move===PASS)return null;const h=`상대 ${i_(nm(A[from(c)]))} ${no}${eul(nm(A[to(c)]))} 잡으면 `,q=X[to(r.move)],L=[m,c,r.move];
+  if(r.score>MATE-200)return{t:`<b>${i_(nm(A[to(c)]))} 잡히지 않나요?</b> ${h}내가 ${Math.ceil((MATE-r.score)/2)}수 안에 외통으로 이깁니다.`,L};
+  if(!q||val(q)<v(c))return null;return{t:`<b>${i_(nm(A[to(c)]))} 잡히지 않나요?</b> ${h}나는 ${uro(nm(X[from(r.move)]))} ${eul(nm(q))} 잡습니다. ${pt(v(c))}점을 주고 ${pt(val(q))}점을 얻습니다.`,L}}
 /* 손해 점수의 내역: 두 수순에서 오간 기물을 세어 견준다 */
 async function settle(B,s,L,more){let X=B,t=s;const v=[];for(const m of L.slice(0,8)){v.push(m);X=J.apply(X,m);t=-t}for(let i=0;i<(more||0);i++){const q=await think(X,t,{depth:7,time:450});if(!q.move||q.move===PASS||Math.abs(q.score)>15000)break;v.push(q.move);X=J.apply(X,q.move);t=-t}for(let i=0;i<6;i++){const q=await think(X,t,{depth:4,time:250});if(!q.move||q.move===PASS||!X[to(q.move)]||Math.abs(q.score)>15000)break;v.push(q.move);X=J.apply(X,q.move);t=-t}
   const got=[],lost=[];X=B;t=s;for(const m of v){const c=m===PASS?0:X[to(m)];if(c)(t===s?got:lost).push(c);X=J.apply(X,m);t=-t}const sum=a=>a.reduce((x,p)=>x+val(p),0);return{got,lost,net:sum(got)-sum(lost)}}
@@ -1352,6 +1357,10 @@ let AI=null,talk=[];
 const vw=(q,me)=>me>0?q:89-q,at=(q,me)=>{const v=vw(q,me);return `${(v/9|0)+1},${v%9+1}`},sideN=(p,me)=>p*me>0?'나':'상대';
 const mvT=(B,m,me)=>m===PASS?'한 수 쉼':`${sideN(B[from(m)],me)} ${nm(B[from(m)])} ${at(from(m),me)}>${at(to(m),me)}${B[to(m)]?` (${sideN(B[to(m)],me)} ${nm(B[to(m)])} 잡음)`:''}${J.check(J.apply(B,m),B[from(m)]>0?-1:1)?' 장군':''}`;
 const lineT=(B,L,me)=>{const o=[];for(const m of L.slice(0,6)){if(!m||m===PASS)break;o.push(mvT(B,m,me));B=J.apply(B,m)}return o.join(' → ')};
+/* 수순에서 오간 기물을 내 편에서 센 것 */
+const tally=(B,L,me)=>{const g=[],l=[];for(const m of L.slice(0,6)){if(!m||m===PASS)break;const c=B[to(m)];if(c)(c*me<0?g:l).push(c);B=J.apply(B,m)}const S=a=>a.reduce((x,p)=>x+val(p),0),T=a=>a.map(p=>`${nm(p)} ${pt(val(p))}점`).join(', ')||'없음';return `[내가 잡은 것: ${T(g)} / 내가 잃은 것: ${T(l)} / 합계 ${pt(S(g)-S(l))}점]`};
+/* 졸·병을 학생 화면 왼쪽부터 센 번호 */
+const pawns=(B,w,me)=>{const L=[];for(let v=0;v<90;v++){const q=vw(v,me);if(B[q]*w===7)L.push([v%9,v,q])}return L.sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map((x,i)=>`${i+1}번 ${nm(B[x[2]])}=${at(x[2],me)}`).join(', ')};
 const scT=v=>v>MATE-200?`${Math.ceil((MATE-v)/2)}수 외통승`:v<-MATE+200?`${Math.ceil((MATE+v)/2)}수 외통패`:Math.abs(v)>15000?(v>0?'점수 판정승 흐름':'점수 판정패 흐름'):(v/100).toFixed(1)+'점';
 const GUIDE=`당신은 한국 장기를 가르치는 친절한 과외 선생님입니다. 학생은 급수가 낮은 동호인입니다. 아래 "엔진 분석"은 이 앱의 장기 엔진이 계산한 사실입니다.
 규칙
@@ -1359,12 +1368,18 @@ const GUIDE=`당신은 한국 장기를 가르치는 친절한 과외 선생님�
 - 이 앱에는 빅장이 없습니다. 궁끼리 마주 보아도 아무 일도 없으니 빅장을 언급하거나 권하지 마세요.
 - 장기와 체스, 중국 장기는 규칙이 다릅니다. 포는 기물 하나를 넘어 움직이고 포를 넘거나 잡지 못합니다. 상은 직선 한 칸 뒤 대각선 두 칸, 마는 직선 한 칸 뒤 대각선 한 칸이며 길목(멱)이 막히면 못 갑니다. 궁성 안에서는 대각선으로도 다닙니다.
 - 좌표는 "위에서 몇째 줄,왼쪽에서 몇째 칸"이고 학생 화면 기준입니다. 학생에게는 좌표 숫자를 말하지 말고 "오른쪽 차", "가운데 포"처럼 말하세요.
+- 학생이 "3번 졸"처럼 번호로 부르면 엔진 분석의 "졸 번호"에 적힌 그 졸입니다. "왼쪽에서 셋째 칸"이 아닙니다. 답할 때도 "3번 졸"처럼 학생이 쓴 이름을 그대로 쓰세요.
+- 첫 문장에서 질문에 바로 답하세요. 학생의 말이 맞는 부분은 맞다고 하고, 묻지 않은 다른 수나 점수는 꺼내지 마세요.
+- "그러면 이게 잡히잖아", "손해 아니야?"라는 질문에는 이 순서로 답하세요. (1) 정말 잡히는지 (2) 잡으면 내가 무엇을 잡는지 (3) 주고받은 것을 점수로 더해 이득인지 손해인지. 분석에 그 수순이 없으면 check_move에 reply_from, reply_to까지 넣어 확인하세요.
+- 수순은 "상이 2번 졸을 잡으면, 내 3번 졸이 마를 잡습니다"처럼 누가 무엇을 하는지 한 수씩 쓰세요. "밀리는 모양", "활용하는 계획" 같은 두루뭉술한 말만 쓰지 마세요.
 - 의도를 묻는 질문에는 그 수가 막은 것, 다음에 노리는 것, 모양을 갖추는 뜻을 나눠 설명하세요. 상대는 컴퓨터이고 낮은 단계에서는 일부러 느슨한 수도 둡니다. 나쁜 수였으면 솔직하게 그렇다고 하세요.
 - 한국어 존댓말로 3~6문장, 마크다운 없이 쓰세요. 장기와 상관없는 질문은 짧게 사양하세요.
 - 설명한 수를 판에 보여 주면 좋을 때는 맨 마지막 줄에 "화살표: 5,8>3,8" 형식으로 최대 3개를 쉼표 없이 띄어 쓰세요. 필요 없으면 쓰지 마세요.`;
 async function facts(c){const {B,s,me}=c,o=[],pcs=w=>{const L=[];for(let q=0;q<90;q++)if(B[q]*w>0)L.push(nm(B[q])+' '+at(q,me));return L.join(', ')},[x,y]=J.points(B);
-  o.push(`국면: 나는 ${me>0?'초':'한'}, 화면 아래쪽. 지금 ${s===me?'내':'상대'} 차례${J.check(B,s)?'이고 장군을 받은 상태':''}. 점수 나 ${me>0?x:y}, 상대 ${me>0?y:x}.`,`내 기물: ${pcs(me)}`,`상대 기물: ${pcs(-me)}`);if(c.log)o.push('최근 수순: '+c.log);if(c.what)o.push(c.what);
+  o.push(`국면: 나는 ${me>0?'초':'한'}, 화면 아래쪽. 지금 ${s===me?'내':'상대'} 차례${J.check(B,s)?'이고 장군을 받은 상태':''}. 점수 나 ${me>0?x:y}, 상대 ${me>0?y:x}.`,`내 기물: ${pcs(me)}`,`상대 기물: ${pcs(-me)}`,`졸 번호(왼쪽부터): 내 쪽 ${pawns(B,me,me)||'없음'}. 상대 쪽 ${pawns(B,-me,me)||'없음'}.`);if(c.log)o.push('최근 수순: '+c.log);if(c.what)o.push(c.what);
   const sk=[];let top=null;for(let i=0;i<3;i++){const r=await think(B,s,{time:i?450:800,skip:sk,gi:c.gi});if(!r.move||r.move===PASS)break;sk.push(r.move);if(!top)top=r;o.push(`${s===me?'내':'상대'} 추천 ${i+1}: ${lineT(B,r.pv,me)} | 둔 쪽 기준 ${scT(r.score)}`);if(r.score<-MATE+200)break}
+  /* 학생이 가장 자주 묻는 것: 추천 수를 두면 이 기물이 잡히지 않나 */
+  if(top&&s===me&&top.score<MATE-200){const A=J.apply(B,top.move),C=J.legal(A,-s,false).filter(x=>A[to(x)]).sort((a,b)=>val(A[to(b)])-val(A[to(a)])).slice(0,3);for(const x of C){const X=J.apply(A,x),z=await think(X,s,{time:450,gi:c.gi}),l=[x,...z.pv];o.push(`추천 1을 둔 뒤 상대가 ${nm(A[to(x)])}(${at(to(x),me)})을 잡으면: ${lineT(A,l,me)} ${tally(A,l,me)} 내 쪽 기준 ${scT(z.score)}`)}}
   if(c.did&&top){const z=top.move===c.did?null:await think(J.apply(B,c.did),-s,{depth:Math.max(1,top.depth-1),time:1000,gi:c.gi});o.push(`이 장면에서 실제로 둔 수: ${mvT(B,c.did,me)}. `+(z?`추천 1보다 ${scT(Math.max(0,top.score+z.score))} 손해, 둔 쪽 기준 ${scT(-z.score)}. 그 뒤 최선의 응수: ${lineT(J.apply(B,c.did),z.pv,me)}`:'추천 1과 같은 수로 가장 좋은 수입니다.'))}
   if(!J.check(B,s)){const t=await think(J.apply(B,PASS),-s,{depth:5,time:500,gi:c.gi});if(t.move!==PASS)o.push(`${s===me?'내':'상대'}가 가만히 있으면 반대쪽이 둘 수: ${lineT(B,t.pv,me)}`)}
   if(c.prev&&c.prev.m!==PASS){const l=c.prev,R=await intentOf(l.B,l.m,l.s,c.gi),w=sideN(l.s,me);o.push(`방금 ${w}가 둔 수: ${mvT(l.B,l.m,me)}. 그 수의 손해: ${scT(R.loss)}.`,`그 수 대신 엔진이 권하는 수: ${lineT(l.B,R.p0.pv,me)}`);if(R.stop)o.push(`그 수를 안 뒀다면 반대쪽이 둘 수 있던 것: ${lineT(l.B,R.stop.pv,me)}`);if(R.threat)o.push(`그 수의 다음 노림: ${lineT(R.A,R.threat.pv,me)}`)}
@@ -1377,8 +1392,9 @@ function coachBox(box,get,pre){if(box.firstChild){box.innerHTML='';return}
   const send=async q=>{q=q.trim();if(!q||run)return;const c=get();if(!c)return;I.value='';add('q',q);const a=add('a','판을 분석하고 있습니다…');run=new AbortController();$('#qaS').disabled=true;const live=()=>a.isConnected;
     try{const f=await facts(c);if(!live())return;a.textContent='생각하고 있습니다…';const clean=t=>t.replace(/\n?\s*화살표\s*:.*$/s,'').replace(/\*\*/g,'').trim();
       const res=await AI([...talk.slice(-6),{role:'user',content:`${GUIDE}\n\n[엔진 분석]\n${f}\n\n[학생 질문]\n${q}`}],{signal:run.signal,cache:false,onText:({text})=>{if(live()&&clean(text))a.textContent=clean(text)},
-        tools:[{name:'check_move',description:'어떤 수를 두면 어떻게 되는지 장기 엔진으로 확인한다. 좌표는 "줄,칸"(학생 화면 위에서 몇째 줄, 왼쪽에서 몇째 칸). before_last가 true면 직전 수를 두기 전 장면에서 확인한다.',inputSchema:{type:'object',properties:{from:{type:'string'},to:{type:'string'},before_last:{type:'boolean'}},required:['from','to']},execute:async i=>{const P=z=>{const [r,k]=String(z).split(',').map(Number);if(!(r>=1&&r<=10&&k>=1&&k<=9))throw new Error('좌표가 잘못되었습니다');return vw((r-1)*9+k-1,c.me)},b=i.before_last&&c.prev?c.prev.B:c.B,m=P(i.from)*90+P(i.to),w=b[from(m)]>0?1:-1;if(!b[from(m)])return{legal:false,reason:'그 자리에 기물이 없음'};if(!J.legal(b,w,false).includes(m))return{legal:false,reason:'규칙상 둘 수 없는 수'};
-          const r=await think(b,w,{time:600,gi:c.gi}),z=await think(J.apply(b,m),-w,{depth:Math.max(1,r.depth-1),time:900,gi:c.gi});return{legal:true,move:mvT(b,m,c.me),loss_vs_best:scT(Math.max(0,r.score+z.score)),value_for_mover:scT(-z.score),best_reply:lineT(J.apply(b,m),z.pv,c.me)}}}]});
+        tools:[{name:'check_move',description:'어떤 수를 두면 어떻게 되는지 장기 엔진으로 확인한다. 좌표는 "줄,칸"(학생 화면 위에서 몇째 줄, 왼쪽에서 몇째 칸). before_last가 true면 직전 수를 두기 전 장면에서 확인한다. reply_from, reply_to를 넣으면 그 수 다음에 반대쪽이 그렇게 응수했을 때의 뒷수순과 주고받은 기물을 알려 준다.',inputSchema:{type:'object',properties:{from:{type:'string'},to:{type:'string'},before_last:{type:'boolean'},reply_from:{type:'string'},reply_to:{type:'string'}},required:['from','to']},execute:async i=>{const P=z=>{const [r,k]=String(z).split(',').map(Number);if(!(r>=1&&r<=10&&k>=1&&k<=9))throw new Error('좌표가 잘못되었습니다');return vw((r-1)*9+k-1,c.me)},b=i.before_last&&c.prev?c.prev.B:c.B,m=P(i.from)*90+P(i.to),w=b[from(m)]>0?1:-1;if(!b[from(m)])return{legal:false,reason:'그 자리에 기물이 없음'};if(!J.legal(b,w,false).includes(m))return{legal:false,reason:'규칙상 둘 수 없는 수'};
+          let rp;if(i.reply_from&&i.reply_to){const A=J.apply(b,m),y=P(i.reply_from)*90+P(i.reply_to);if(!A[from(y)]||A[from(y)]*w>0||!J.legal(A,-w,false).includes(y))rp={legal:false};else{const X=J.apply(A,y),e=await think(X,w,{time:900,gi:c.gi}),l=[y,...e.pv];rp={legal:true,line:lineT(A,l,c.me),exchange:tally(A,l,c.me),value_for_mover:scT(e.score)}}}
+          const r=await think(b,w,{time:600,gi:c.gi}),z=await think(J.apply(b,m),-w,{depth:Math.max(1,r.depth-1),time:900,gi:c.gi});return{legal:true,move:mvT(b,m,c.me),loss_vs_best:scT(Math.max(0,r.score+z.score)),value_for_mover:scT(-z.score),best_reply:lineT(J.apply(b,m),z.pv,c.me),...(rp?{after_reply:rp}:{})}}}]});
       if(!live())return;const t=res.text||'',ans=clean(t)||'답을 만들지 못했습니다. 다시 물어봐 주세요.';a.textContent=ans;talk.push({role:'user',content:q},{role:'assistant',content:ans});talk=talk.slice(-6);
       const mm=(t.match(/화살표\s*:(.*)$/s)||[])[1]||'',ar=[...mm.matchAll(/(\d+),(\d)>(\d+),(\d)/g)].slice(0,3).map(z=>[+z[1],+z[2],+z[3],+z[4]]).filter(z=>z[0]>=1&&z[0]<=10&&z[2]>=1&&z[2]<=10&&z[1]>=1&&z[3]>=1&&(z[0]!==z[2]||z[1]!==z[3])).map(z=>[vw((z[0]-1)*9+z[1]-1,c.me)*90+vw((z[2]-1)*9+z[3]-1,c.me),'b']);
       if(ar.length&&c.same()){bd.show({arrows:ar,sel:-1});add('dim','판에 화살표로 표시했습니다.')}}
