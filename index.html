@@ -986,6 +986,9 @@ function Board(el,o){const b={B:null,view:1,turn:0,sel:-1,last:null,arrows:[],ri
 function caps(B,L,s,C){C=C?{1:[...C[1]],'-1':[...C[-1]]}:{1:[],'-1':[]};for(const m of L){if(m!==PASS&&B[to(m)])C[s].push(B[to(m)]);B=J.apply(B,m);s=-s}return C}
 const capsOf=(g,n)=>caps(J.start(g.cho,g.han),g.log.slice(0,n).map(e=>e.m),1);
 const mini=p=>{const a=Math.abs(p),ch=p>0,c=ch?'#13298f':'#c8170c';return `<svg viewBox="-46 -46 92 92" role="img" aria-label="${nm(p)}"><polygon points="${oct(43)}" fill="#ededf0" stroke="#8d8a86" stroke-width="3"/>${S.han?`<text text-anchor="middle" dominant-baseline="central" y="2" font-size="56" font-weight="900" fill="${c}">${nm(p)}</text>`:`<use href="#g${ch?'c':'h'}${a}" transform="scale(${(43*(a===2||a===7?.0146:.0136)).toFixed(3)})" fill="${c}" color="${c}"/>`}</svg>`};
+/* 복기 머리줄: 지금 보이는 판의 점수 */
+let rsR=null;
+function rsShow(B,R){if(R)rsR=R;R=rsR;if(!$('#rs1')||!R)return;const [x,y]=J.points(B),f=v=>v%1?v.toFixed(1):v,sd=k=>k>0?`초 ${f(x)}점`:`한 ${f(y)}점`,w=/^구경/.test(R.T);$('#rs1').textContent=(w?'':(R.who||LV[R.lv][0])+' · ')+sd(-R.me);$('#rs2').textContent=(w?'':'나 · ')+sd(R.me)}
 /* 판 위: 상대가 잡은 기물, 판 아래: 내가 잡은 기물 */
 function capShow(C,me){for(const [id,k,t] of [['#cap0',-me,'상대가 잡은 기물'],['#cap',me,'내가 잡은 기물']]){const e=$(id),L=C[k],q=L.join()+S.han;if(!e||e.dataset.k===q)continue;e.dataset.k=q;e.setAttribute('aria-label',t);e.innerHTML=`<p>${L.map(mini).join('')}</p>`}}
 /* ---------- 코치의 말 ---------- */
@@ -1019,12 +1022,12 @@ function walk(B,s,v,m0){let X=B,k=0;v.forEach((m,i)=>{if(m!==PASS&&X[to(m)])k=i+
     return{B:X,pre:P,m,k:x.k,sh:sw(x.sh),v:val1,t}});out.end=sw(endT(st));return out}
 /* 내역의 수순을 판에 잇는다. 다른 것을 누르면 판을 원래 장면으로 돌린다 */
 let WK=null;
-document.addEventListener('click',e=>{if(WK&&!e.target.closest('.wk')){const w=WK;WK=null;if(bd===w.b&&w.b.B===w.now)w.b.set(w.o.B,w.o);$$('.wk .on').forEach(x=>x.remove());$$('.wk [aria-current]').forEach(x=>x.removeAttribute('aria-current'))}},true);
+document.addEventListener('click',e=>{if(WK&&!e.target.closest('.wk')){const w=WK;WK=null;if(bd===w.b&&w.b.B===w.now){w.b.set(w.o.B,w.o);rsShow(w.o.B)}$$('.wk .on').forEach(x=>x.remove());$$('.wk [aria-current]').forEach(x=>x.removeAttribute('aria-current'))}},true);
 function walkOn(br){const box=$('.wk');$$('.ln [data-i],.nx',box).forEach(b=>b.onclick=()=>go(+b.dataset.b,+b.dataset.i));
-  function go(z,i){const w=br[z],x=w[i],b=bd;if(!WK)WK={b,o:{B:b.B,turn:b.turn,last:b.last,arrows:b.arrows,rings:b.rings}};snd(x.pre,x.m);b.set(x.B,{turn:0,last:x.m});WK.now=x.B;
+  function go(z,i){const w=br[z],x=w[i],b=bd;if(!WK)WK={b,o:{B:b.B,turn:b.turn,last:b.last,arrows:b.arrows,rings:b.rings}};snd(x.pre,x.m);b.set(x.B,{turn:0,last:x.m});WK.now=x.B;rsShow(x.B);
     $$('.on',box).forEach(q=>q.remove());$$('[aria-current]',box).forEach(q=>q.removeAttribute('aria-current'));const e=$(`.ln [data-b="${z}"][data-i="${i}"]`,box);e.setAttribute('aria-current','step');
     e.parentNode.insertAdjacentHTML('afterend',`<li class="on"><p>${x.t}</p><div class="row"><button data-g="-1" ${i?'':'disabled'}>◀ 이전 수</button>${i<w.length-1?'<button class="go" data-g="1">다음 수 ▶</button>':'<button class="go" data-g="0">원래 장면으로</button>'}</div></li>`);
-    $$('.on button',box).forEach(q=>q.onclick=()=>{const g=+q.dataset.g;if(g)return go(z,i+g);const k=WK;WK=null;k.b.set(k.o.B,k.o);$$('.on',box).forEach(y=>y.remove());e.removeAttribute('aria-current')});
+    $$('.on button',box).forEach(q=>q.onclick=()=>{const g=+q.dataset.g;if(g)return go(z,i+g);const k=WK;WK=null;k.b.set(k.o.B,k.o);rsShow(k.o.B);$$('.on',box).forEach(y=>y.remove());e.removeAttribute('aria-current')});
     see(box)}}
 /* 판과 지금 보는 줄이 함께 보이게 한다: 좁은 화면에서는 판을 위에 붙여 둔다 */
 function see(box){const h=$('.band');if(h)h.classList.add('stick');const o=$('.on',box);if(o){const a=o.getBoundingClientRect(),m=main.getBoundingClientRect(),top=(matchMedia('(max-width:819px)').matches&&h?h.getBoundingClientRect().height:0)+m.top+50;if(a.bottom>m.bottom)main.scrollTop+=a.bottom-m.bottom+8;else if(a.top<top)main.scrollTop-=top-a.top}}
@@ -1183,14 +1186,14 @@ function branch(R,n){const go=()=>{tok++;G=null;S.cur={cho:R.cho,han:R.han,me:R.
 /* ---------- 복기 ---------- */
 let rRO=null;
 function review(R,at){const Bs=[J.start(R.cho,R.han)];for(const e of R.log)Bs.push(J.apply(Bs[Bs.length-1],e.m));const mine=R.log.map((e,i)=>({e,i})).filter(x=>x.e.l!==undefined),bad=mine.filter(x=>x.e.l>=200).sort((a,b)=>b.e.l-a.e.l).slice(0,6).sort((a,b)=>a.i-b.i),avg=mine.length?mine.reduce((a,x)=>a+Math.min(1000,x.e.l),0)/mine.length:0;let i=at!==undefined?at:bad.length?bad[0].i:R.log.length;
-  main.innerHTML=`<div class="split"><div class="band"><div class="vs"><span>${R.T}</span><span id="ply"></span></div><div class="cap" id="cap0"></div><div class="bd" id="bd"></div><div class="cap" id="cap"></div></div><div class="side"><div class="nav" id="nav">${[[-999,'처음','맨 처음'],[-10,'−10','10수 뒤로'],[-5,'−5','5수 뒤로'],[-1,'◀','이전 수'],[1,'▶','다음 수'],[5,'+5','5수 앞으로'],[10,'+10','10수 앞으로'],[999,'끝','맨 끝']].map(x=>`<button data-d="${x[0]}" aria-label="${x[2]}">${x[1]}</button>`).join('')}</div>
+  main.innerHTML=`<div class="split"><div class="band"><div class="vs"><span id="rs1"></span><span id="ply"></span><span id="rs2"></span></div><div class="cap" id="cap0"></div><div class="bd" id="bd"></div><div class="cap" id="cap"></div></div><div class="side"><div class="nav" id="nav">${[[-999,'처음','맨 처음'],[-10,'−10','10수 뒤로'],[-5,'−5','5수 뒤로'],[-1,'◀','이전 수'],[1,'▶','다음 수'],[5,'+5','5수 앞으로'],[10,'+10','10수 앞으로'],[999,'끝','맨 끝']].map(x=>`<button data-d="${x[0]}" aria-label="${x[2]}">${x[1]}</button>`).join('')}</div>
   <button class="go" id="ct">여기서 이어 두기</button><div class="row" id="rv"><button id="rb">더 나은 수</button><button id="rt0">놓아보기</button>${aiBtn('rq')}<button id="again">${R.back?'나가기':'새 대국'}</button></div><button id="ri">상대는 왜 이렇게 뒀지?</button><div id="qa"></div>
-  <div id="note" class="note"></div><div><p class="dim">형세 (위쪽이 내가 유리)</p><svg id="graph" role="img" aria-label="형세 그래프"></svg></div>
+  <div id="note" class="note"></div><div><p class="dim">${R.T} · 형세 (위쪽이 내가 유리)</p><svg id="graph" role="img" aria-label="형세 그래프"></svg></div>
   <div><h3>승부처 ${bad.length}곳</h3><p class="dim">한 수 평균 ${pt(avg)}점 손해 · 오답에 저장됨</p>${bad.map(x=>`<button class="game" data-i="${x.i}"><span>${x.i+1}수째 · ${TG[x.e.t]||''}</span><b style="color:var(--red)">−${pt(x.e.l)}점</b></button>`).join('')}</div></div></div>`;
   const b=Board($('#bd'),{view:R.me}),N=R.log.length,sd=k=>k%2?-1:1;bd=b;const fin=isMate(Bs[N],sd(N))||!!endBy({B:Bs[N],s:sd(N),log:R.log,cap:N>0&&R.log[N-1].m!==PASS&&Bs[N-1][to(R.log[N-1].m)]!==0});let rk=0;
   /* 이 장면에서 볼 상대 수: 상대 차례면 지금 둘 수, 내 차례면 방금 둔 수 */
   const opAt=()=>i<N&&sd(i)!==R.me?i:i>0&&sd(i-1)!==R.me?i-1:-1;
-  function show(){rk++;const e=R.log[i];$$('#nav button').forEach(x=>x.disabled=+x.dataset.d<0?i===0:i===N);$('#rb').disabled=!e;$('#ri').disabled=opAt()<0;$('#ct').disabled=i===N&&fin;b.set(Bs[i],{last:i?R.log[i-1].m:null,arrows:e?[[e.m,e.l>=150?'r':'b'],...(e.l>=150?[[e.b,'b']]:[])]:[]});$('#ply').textContent=`${i} / ${N}수`;capShow(capsOf(R,i),R.me);
+  function show(){rk++;const e=R.log[i];$$('#nav button').forEach(x=>x.disabled=+x.dataset.d<0?i===0:i===N);$('#rb').disabled=!e;$('#ri').disabled=opAt()<0;$('#ct').disabled=i===N&&fin;b.set(Bs[i],{last:i?R.log[i-1].m:null,arrows:e?[[e.m,e.l>=150?'r':'b'],...(e.l>=150?[[e.b,'b']]:[])]:[]});$('#ply').textContent=`${i} / ${N}수`;rsShow(Bs[i],R);capShow(capsOf(R,i),R.me);
     if(!e)note(R.res?'good':'bad',R.T,'◀ 로 한 수씩 되돌아가 보세요.');else if(e.l>=150)note('bad',`약 ${pt(e.l)}점 손해`,e.x.replace(' 두기 전에 "상대가 방금 왜 저기 뒀지?"를 먼저 물어보세요.',''),`<b>더 좋은 수(파란 화살표)</b> ${mvS(nB(Bs[i],R.me),e.b===PASS?PASS:nM(e.b,R.me)).replace(/졸|병/g,c=>R.me>0?c:c==='졸'?'병':'졸')}. ${describe(Bs[i],R.me,e.b)}`),addWhyPt(Bs[i],R.me,e.m,e.pv,e.qv,e.l,(j=>()=>i===j)(i)),(j=>bait(Bs[j],R.me,e.b).then(w=>{if(w&&i===j&&$('#graph'))$('#note').insertAdjacentHTML('beforeend',`<p>${w.t}</p>`)}))(i);else note('',(i%2?-1:1)===R.me?'내 수':'상대 수',(i%2?-1:1)===R.me?describe(Bs[i],R.me,e.m):'');dot()}
   const g=$('#graph');function dot(){const w=g.clientWidth||300,h=110,n=Math.max(1,R.log.length),X=k=>6+k/n*(w-12),Y=v=>h/2-Math.max(-1500,Math.min(1500,v))/1500*(h/2-8),P=mine.map(x=>`${X(x.i).toFixed(1)},${Y(x.e.sc).toFixed(1)}`);
     g.setAttribute('viewBox',`0 0 ${w} ${h}`);g.innerHTML=`<path d="M0 ${h/2}H${w}" stroke="var(--line)" stroke-width="2"/><polyline points="${P.join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2.5"/>`+bad.map(x=>`<circle cx="${X(x.i)}" cy="${Y(x.e.sc)}" r="5" fill="var(--red)"/>`).join('')+`<path d="M${X(i)} 0V${h}" stroke="var(--cho)" stroke-width="2"/>`}
